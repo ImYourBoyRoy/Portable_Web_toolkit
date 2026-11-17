@@ -4,7 +4,7 @@
  */
 
 import fs from 'node:fs';
-import { REQUIRED_DIST_HEADERS } from './zenith-baseline.mjs';
+import { MANAGED_PUBLIC_START, REQUIRED_DIST_HEADERS } from './zenith-baseline.mjs';
 
 export function auditHeadersContent(content = '') {
   const text = String(content || '');
@@ -66,4 +66,24 @@ export function auditDistTree(distPath) {
   }
 
   return auditHeadersFile(candidates[0]);
+}
+
+/**
+ * Inspect `public/_headers` for the managed cache block (the one `scaffold-public --apply` writes).
+ * Without it Workers serves fonts, images and /_astro assets with `max-age=0, must-revalidate`, so every visit re-asks for them.
+ */
+export function inspectPublicCacheBlock(publicHeadersPath) {
+  const exists = Boolean(publicHeadersPath) && fs.existsSync(publicHeadersPath);
+  const content = exists ? fs.readFileSync(publicHeadersPath, 'utf8') : '';
+  const hasManagedBlock = content.includes(MANAGED_PUBLIC_START);
+  const ownCacheRules = (content.match(/^\s*Cache-Control:/gim) || []).length;
+  let message = '';
+  if (!exists) {
+    message = 'public/_headers does not exist, so no cache rules are deployed: fonts, images and /_astro files are served with max-age=0, must-revalidate and every visit re-asks for them. Run: headers-deploy scaffold-public --apply';
+  } else if (!hasManagedBlock) {
+    message = ownCacheRules
+      ? `public/_headers has ${ownCacheRules} hand-written Cache-Control rule(s) but no managed cache block, so any file type they do not name (fonts, images, /_astro) is served with max-age=0, must-revalidate. Run: headers-deploy scaffold-public --apply (it keeps your rules and adds the block).`
+      : 'public/_headers has no managed cache block, so fonts, images and /_astro files are served with max-age=0, must-revalidate and every visit re-asks for them. Run: headers-deploy scaffold-public --apply';
+  }
+  return { exists, hasManagedBlock, ownCacheRules, ok: exists && hasManagedBlock, message };
 }

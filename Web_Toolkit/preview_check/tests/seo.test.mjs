@@ -4,9 +4,9 @@ import { analyzeLinks, analyzePages, renderIssues } from '../src/lib/seo-rules.m
 import { extractLocs, routesFromSitemap } from '../../shared/lib/sitemap.mjs';
 
 const good = (route, overrides = {}) => ({
-  route, title: `Page ${route} | Brand Name`, description: `A description of ${route} that is comfortably long enough to be a useful snippet in results.`,
+  route, title: `Page ${route} | A Descriptive Brand Name`, description: `A description of ${route} that is comfortably long enough to be a useful snippet in results.`,
   canonical: `https://example.com${route}`, robots: 'index,follow', lang: 'en', h1: 1,
-  og: { 'og:title': 't', 'og:description': 'd', 'og:image': 'https://example.com/og.png', 'og:url': `https://example.com${route}` },
+  og: { 'og:title': 'A fine title', 'og:description': `Social copy for ${route} that fits a card without being cut off at the edge.`, 'og:image': 'https://example.com/og.png', 'og:url': `https://example.com${route}`, 'og:site_name': 'Brand' },
   twitterCard: 'summary_large_image', jsonLd: [{ ok: true, type: 'WebPage' }], hreflang: [], images: { total: 2, unsized: 0 }, ...overrides
 });
 
@@ -31,6 +31,21 @@ test('issues are grouped by cause across pages, errors first', () => {
   assert.equal(byId['og-image-missing'].pages.length, 1);
   assert.equal(issues[0].severity, 'error');
   assert.equal(issues.at(-1).severity, 'warn');
+});
+
+test('social limits: og:description over 125, meta description over 160, and a poor og:image are grouped causes', () => {
+  const long = 'x'.repeat(189);
+  const issues = analyzePages([
+    good('/', { description: long, og: { ...good('/').og, 'og:description': long }, ogImage: { bytes: 2 * 1024 * 1024, width: 1000, height: 1000 } }),
+    good('/a/', { description: long, og: { ...good('/a/').og, 'og:description': long, 'og:site_name': '' } })
+  ]);
+  const byId = Object.fromEntries(issues.map((issue) => [issue.id, issue]));
+  assert.match(byId['og-description-length'].message, /longer than 125/);
+  assert.deepEqual(byId['og-description-length'].pages, [{ route: '/', detail: '189' }, { route: '/a/', detail: '189' }]);
+  assert.match(byId['description-length'].message, /longer than 160/);
+  assert.equal(byId['og-site-name-missing'].pages.length, 1);
+  assert.equal(byId['og-image-size'].severity, 'warn');
+  assert.equal(byId['og-image-dimensions'].severity, 'error');
 });
 
 test('canonical checks: host, trailing slash, and different path', () => {

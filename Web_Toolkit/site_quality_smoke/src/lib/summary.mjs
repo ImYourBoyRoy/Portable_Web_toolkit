@@ -227,6 +227,8 @@ export function renderMarkdown(report = {}, summary = summarizeReport(report)) {
     lines.push(`- image fetch: ${og.defaultImage?.ok ? 'ok' : 'failed'} (${og.defaultImage?.contentType || 'n/a'})`);
     lines.push(`- Facebook crawler fetch: ${og.facebookImage?.ok ? 'ok' : 'failed'}`);
     for (const warning of og.warnings || []) lines.push(`- warning: ${warning}`);
+    if (og.image) lines.push(`- og:image file: ${og.image.width && og.image.height ? `${og.image.width}x${og.image.height}, ` : ''}${(og.image.bytes / 1024).toFixed(0)} KB`);
+    for (const finding of og.findings || []) lines.push(`- ${finding.severity}: ${finding.message}${finding.detail ? ` (${finding.detail})` : ''}`);
   }
   if (report.workerPreview?.openGraph) {
     const preview = report.workerPreview.openGraph;

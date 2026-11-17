@@ -10,6 +10,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadSiteProfileContext } from '../../../shared/lib/context.mjs';
 import { probeCapabilities } from '../lib/capabilities.mjs';
+import { fontLoadingStep } from '../lib/font-step.mjs';
+import { resolveFontDist } from '../lib/font-loading.mjs';
+import { inspectPublicCacheBlock } from '../../../headers_deploy/src/lib/audit-lib.mjs';
 import {
   PORTABLE_ROOT,
   parseJsonStdout,
@@ -268,6 +271,8 @@ export async function runSiteReadiness(flags = {}) {
     steps.push(skippedStep('image-posture', 'Web_Toolkit not linked'));
     steps.push(skippedStep('stylesheet-check', 'Web_Toolkit not linked'));
     steps.push(skippedStep('discovery', 'Web_Toolkit not linked'));
+    steps.push(skippedStep('cache-headers', 'Web_Toolkit not linked'));
+    steps.push(skippedStep('font-loading', 'Web_Toolkit not linked'));
     steps.push(skippedStep('instagram', 'Web_Toolkit not linked'));
     steps.push(skippedStep('integration', 'Web_Toolkit not linked'));
     steps.push(skippedStep('build', 'Web_Toolkit not linked'));
@@ -363,6 +368,23 @@ export async function runSiteReadiness(flags = {}) {
       );
       const issues = discoveryResult.status === 0 ? [] : ['Discovery doctor failed — regenerate robots/sitemap/llms layer.'];
       steps.push(stepResult('discovery', statusFromExitCode(discoveryResult.status), issues));
+    }
+
+    // public/_headers managed cache block: without it Workers serves fonts, images and /_astro with max-age=0, must-revalidate.
+    {
+      const cacheBlock = inspectPublicCacheBlock(path.join(projectRoot, 'public', '_headers'));
+      steps.push(stepResult('cache-headers', cacheBlock.ok ? 'pass' : 'warn', cacheBlock.ok ? [] : [cacheBlock.message]));
+    }
+
+    // Font loading: preload, cache, font-display, metric fallback, foreign hosts (built site, plus a live URL with --url).
+    {
+      const liveUrl = String(flags.url || '').trim();
+      const fontDist = resolveFontDist(projectRoot);
+      if (!fontDist && !liveUrl) {
+        steps.push(skippedStep('font-loading', 'dist/ missing — run the site build first (or pass --url for a live check)'));
+      } else {
+        steps.push(await fontLoadingStep({ distPath: fontDist, liveUrl, profile }));
+      }
     }
 
     if (!capabilities.feedJson) {

@@ -63,6 +63,13 @@ only those. A theme names the families, always ending in the fallback face and a
 `fonts.manifest.json` -> `families[].stack` holds these strings. The shipped `studio` theme already names Instrument Serif
 and DM Sans, and the other themes use system stacks, so fonts are opt-in per site and a theme swap needs no component edit.
 
+## Verify a built site
+
+`site-readiness fonts --dist dist/client [--url <live-url>]` checks the result of this setup on the built site (and the live one):
+every body/heading face preloaded with `as="font" type="font/woff2" crossorigin`, `/fonts/*` served `max-age=31536000, immutable`
+(`headers-deploy scaffold-public --apply` adds the `/*.woff2` rule), `font-display` set, a metric fallback in the stack, and no
+font files from another host. It also runs inside `site-readiness run`. See `site_readiness/README.md`.
+
 ## Tests
 
 `node --test Web_Toolkit/templates/fonts/tests/*.test.mjs` covers config validation, `@font-face` output, the fallback

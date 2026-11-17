@@ -11,8 +11,7 @@ import {
   resolveProjectRoot,
   resolvePublicHeadersPath,
 } from '../lib/paths.mjs';
-import { auditHeadersContent, auditHeadersFile, auditDistTree } from '../lib/audit-lib.mjs';
-import { MANAGED_PUBLIC_START } from '../lib/zenith-baseline.mjs';
+import { auditHeadersContent, auditDistTree, inspectPublicCacheBlock } from '../lib/audit-lib.mjs';
 
 export async function runAudit(flags = {}) {
   const resolved = flags['site-profile'] || flags.profile ? resolveProfile(flags) : null;
@@ -28,16 +27,15 @@ export async function runAudit(flags = {}) {
 
   let exitCode = 0;
 
-  if (!fs.existsSync(publicPath)) {
-    console.warn('[WARN] public/_headers is missing. Run: headers-deploy scaffold-public --apply');
-    exitCode = 1;
+  const cacheBlock = inspectPublicCacheBlock(publicPath);
+  if (cacheBlock.ok) {
+    console.log('[PASS] Public cache baseline present (managed block in public/_headers)');
   } else {
-    const publicContent = fs.readFileSync(publicPath, 'utf8');
-    const hasManagedBlock = publicContent.includes(MANAGED_PUBLIC_START);
-    console.log(`[${hasManagedBlock ? 'PASS' : 'WARN'}] Public cache baseline ${hasManagedBlock ? 'present' : 'missing managed block'}`);
-    if (!hasManagedBlock) exitCode = 1;
-
-    const publicSecurity = auditHeadersContent(publicContent);
+    console.warn(`[WARN] ${cacheBlock.message}`);
+    exitCode = 1;
+  }
+  if (cacheBlock.exists) {
+    const publicSecurity = auditHeadersContent(fs.readFileSync(publicPath, 'utf8'));
     if (publicSecurity.present.includes('Content-Security-Policy')) {
       console.log('[INFO] CSP found in public/_headers. Prefer write-deploy to inject CSP at deploy time only.');
     }

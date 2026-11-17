@@ -7,6 +7,7 @@
 import { parseCliArgs as sharedParseCliArgs } from '../../shared/lib/cli.mjs';
 import { printHelp as printStandardHelp } from '../../shared/lib/help.mjs';
 import { runSiteReadiness } from '../src/commands/run.mjs';
+import { runFonts } from '../src/commands/fonts.mjs';
 
 function parseCliArgs(argv = []) {
   const { command, flags } = sharedParseCliArgs(argv);
@@ -21,11 +22,17 @@ function printHelp() {
       'site-readiness run --project-root <path> [--site-profile <profile>]',
       'site-readiness run --project-root <path> --apply-safe-fixes [--install-deps]',
       'site-readiness run --project-root <path> --build --skip-network',
+      'site-readiness run --project-root <path> --url https://example.com',
+      'site-readiness fonts [--dist <dir> | --project-root <path>] [--url <live-url>] [--site-profile <profile>] [--json]',
     ],
     commands: [
       {
         name: 'run',
         description: 'Probe environment, run phased local checks, write JSON + Markdown report under output/.',
+      },
+      {
+        name: 'fonts',
+        description: 'Font-loading check only: cache, preload, font-display, metric fallback and foreign hosts for dist/ and/or a live URL. Writes nothing.',
       },
     ],
     flags: [
@@ -35,6 +42,9 @@ function printHelp() {
       { name: '--install-deps', description: 'Allow apply-safe / astro fix to install dependencies.' },
       { name: '--build', description: 'Include npm run build in the pass (slower).' },
       { name: '--skip-network', description: 'Skip integration doctor and other network checks.' },
+      { name: '--url <live-url>', description: 'Also check the live site (font response headers and page head) in run and fonts.' },
+      { name: '--dist <dir>', description: 'fonts only: built site folder (default: dist/client when it has an index.html, else dist, under the project root).' },
+      { name: '--json', description: 'fonts only: print the findings as JSON.' },
     ],
     examples: [
       'site-readiness run --project-root .',
@@ -44,6 +54,7 @@ function printHelp() {
     notes: [
       'Detects sandbox vs local vs full access (network + Cloudflare .env keys).',
       'For live production triage after deploy, use site-doctor run instead.',
+      'The font-loading and cache-headers steps warn (exit 2) on gaps; fonts allowed from other hosts go in diagnostics.fonts.allowedHosts in the site profile.',
       'Exit 0 = pass, 2 = warnings, 1 = failures.',
     ],
     exitCodes: [
@@ -62,6 +73,7 @@ async function main() {
     return 0;
   }
   if (primary === 'run') return runSiteReadiness(flags);
+  if (primary === 'fonts') return runFonts(flags);
   console.error(`Unknown command: ${primary}`);
   printHelp();
   return 1;

@@ -18,6 +18,8 @@ Rules that apply everywhere: read the site profile first; mutations are dry-run 
 - convert npm to pnpm, package manager migration -> **package-updater** (migrate)
 - deploy, DNS, cache purge, zone hardening, Cloudflare account -> **cf-agent** (dry-run first; context shows which account)
 - _headers, security headers, cache baseline -> **headers-deploy**
+- font loading, web fonts, font preload, font-display, font cache, flash of fallback font, Google Fonts -> **site-readiness** (site-readiness fonts --dist dist/client [--url <live>]; fix cache with headers-deploy scaffold-public --apply)
+- validate social previews, og:description length, meta description length, Open Graph image size, Twitter card, opengraph.xyz -> **preview-check** (preview-check seo --url <site> --routes /; live: site-quality-smoke run)
 - favicon, Open Graph images, brand assets -> **brand-doctor**
 - convert images to WebP/AVIF, optimize rasters -> **image-pipeline**
 - screenshots of pages for galleries or visual regression -> **site-snapshots**
@@ -32,7 +34,7 @@ Rules that apply everywhere: read the site profile first; mutations are dry-run 
   `project-init audit --project-root C:/sites/new-client`
 - **init-site-profile** [requirements, create]: Create portable site profiles in the client project (agent intake helper)
   `init-site-profile requirements`
-- **site-readiness**: Run-all data collection with next-step report (sandbox-aware)
+- **site-readiness** [run, fonts]: Run-all data collection with next-step report (sandbox-aware)
   `site-readiness run --project-root .`
 - **agent-env-setup** [doctor, verify, fix, prepare-host]: Portable host environment setup for Codex / Antigravity
   `agent-env-setup doctor --workspace C:/sites/client-app`

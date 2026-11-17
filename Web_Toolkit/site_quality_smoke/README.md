@@ -15,6 +15,7 @@ SEO/performance/header smoke tests for live production and development hosts.
 - key response/security headers, redirects, asset cache / immutable samples
 - root/route timing thresholds from the site profile
 - Open Graph tags + live `og:image` fetch (default UA + Facebook crawler UA)
+- **Social preview limits** (the same ones opengraph.xyz reports): `og:description` 50-125 characters (previews show about 125, less on mobile), meta description 70-160 (Google truncates near 150-160), title 30-60, `og:title` 60, `twitter:title` 70, `twitter:description` 200, `og:site_name` present; the `og:image` file over 1 MB warns and over 5 MB errors, and anything not 1200x630 warns (near 1.91:1) or errors (other ratios), read from the file's own header; an unquoted `og:image` attribute (WhatsApp ignores it) errors. Tags are parsed with a real attribute parser, so apostrophes, entities and attribute order do not change the lengths. Rules live in `shared/lib/social-meta-rules.mjs`, shared with `preview-check seo`.
 - **Legal / privacy** — real path `href`s only (ignore `#` and “legal team” marketing); live page probe
 - **Cookies notice** — consent/banner UI when analytics detected; a lone Cookie Policy footer link does not count
 - **On-page images** — prefer WebP/SVG (AVIF optional); warn on bare JPG/PNG/GIF without modern `<picture>`; warn on missing width/height

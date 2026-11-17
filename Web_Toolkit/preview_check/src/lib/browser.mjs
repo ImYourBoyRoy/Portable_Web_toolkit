@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 export function resolvePlaywright(projectRoot) {
-  const requireFromProject = createRequire(path.join(projectRoot, 'package.json'));
+  const requireFromProject = createRequire(path.join(path.resolve(projectRoot), 'package.json'));
   try {
     return requireFromProject('playwright');
   } catch {

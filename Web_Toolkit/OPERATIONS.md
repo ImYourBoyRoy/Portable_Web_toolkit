@@ -24,6 +24,7 @@
 14. `npm run build` (from profile commands.build)
 14a. `Headers_Deploy write-deploy --site-profile <profile> --environment production|development` before wrangler deploy
 14b. `discovery-doctor ./dist` (**fail-closed**: exit `2` on any FAIL) or `Headers_Deploy audit --site-profile <profile>` to verify discovery + built headers
+14c. `site-readiness fonts --dist dist/client [--url <live>]` to verify fonts are preloaded, cached immutable, `font-display`-safe, metric-matched and self-hosted (also runs inside `site-readiness run`)
 14c. `Package_Updater` when dependency freshness is in scope (non-zero if registry fetch fails)
 15. `PageSpeed_Diagnostics run --site-profile <profile> --strategy both` when Google PSI data is desired
 15a. `PageSpeed_Diagnostics agent-batch --site-profile <profile> --routes core --strategy mobile` when an AI agent needs token-efficient PageSpeed state

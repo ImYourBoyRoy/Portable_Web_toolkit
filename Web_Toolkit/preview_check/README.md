@@ -34,3 +34,11 @@ stdout is compact JSON (`preview-check-<tool>-v1`); exit code `2` means a check 
 - `wrangler dev` serves a stale asset index after a rebuild (404s); restart it after each build.
 - Software GL (SwiftShader, llvmpipe) is what headless Chrome and PageSpeed use. Cinematic canvases should skip software
   renderers, so these checks measure the static state, which is also what PageSpeed scores.
+
+## seo: social preview and snippet limits
+
+`preview-check seo` applies the opengraph.xyz limits to every rendered page and groups each cause across pages, with the measured length as the detail: `og:description` over 125 (or under 50), meta description over 160 (or under 70), title outside 30-60, `og:title` over 60, `twitter:title` over 70, `twitter:description` over 200, missing `og:site_name`, a `twitter:card` other than `summary_large_image`, and no image for the card. Each distinct absolute `og:image` is fetched once: over 1 MB warns, over 5 MB errors, not 1200x630 warns (ratio near 1.91:1) or errors (any other ratio). A fetch that fails is one warning (`og-image-unreachable`), not an error, because a preview may point at a production image that is not published yet. `--skip-images` turns the fetch off. The thresholds and rules are in `shared/lib/social-meta-rules.mjs`.
+
+```bash
+preview-check seo --url https://example.com --routes / --skip-links
+```

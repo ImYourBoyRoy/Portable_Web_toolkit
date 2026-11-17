@@ -7,9 +7,9 @@
  * advice need external data (Search Console) and are intentionally out of scope.
  */
 
-const LIMITS = { titleMin: 15, titleMax: 65, descMin: 50, descMax: 160 };
+import { imageFindings, socialMetaFindings } from '../../../shared/lib/social-meta-rules.mjs';
 
-/** @typedef {{ route: string, title: string, description: string, canonical: string, robots: string, lang: string, h1: number, og: Record<string,string>, twitterCard: string, jsonLd: Array<{ ok: boolean, type?: string }>, hreflang: string[], images: { total: number, unsized: number } }} PageData */
+/** @typedef {{ route: string, title: string, description: string, canonical: string, robots: string, lang: string, h1: number, og: Record<string,string>, twitterCard: string, twitter?: { card?: string, title?: string, description?: string, image?: string }, ogImage?: { bytes?: number, width?: number, height?: number }, jsonLd: Array<{ ok: boolean, type?: string }>, hreflang: string[], images: { total: number, unsized: number } }} PageData */
 
 function add(issues, id, severity, message, route, detail) {
   const key = `${id}|${message}`;
@@ -27,12 +27,10 @@ export function analyzePages(pages, options = {}) {
     const { route } = page;
     if (!page.title) add(issues, 'title-missing', 'error', 'missing <title>', route);
     else {
-      if (page.title.length < LIMITS.titleMin || page.title.length > LIMITS.titleMax) add(issues, 'title-length', 'warn', `title length outside ${LIMITS.titleMin}-${LIMITS.titleMax} characters`, route, `${page.title.length}`);
       titles.set(page.title, [...(titles.get(page.title) ?? []), route]);
     }
     if (!page.description) add(issues, 'description-missing', 'error', 'missing meta description', route);
     else {
-      if (page.description.length < LIMITS.descMin || page.description.length > LIMITS.descMax) add(issues, 'description-length', 'warn', `meta description length outside ${LIMITS.descMin}-${LIMITS.descMax} characters`, route, `${page.description.length}`);
       descriptions.set(page.description, [...(descriptions.get(page.description) ?? []), route]);
     }
     if (!page.canonical) add(issues, 'canonical-missing', 'error', 'missing <link rel="canonical">', route);
@@ -54,6 +52,8 @@ export function analyzePages(pages, options = {}) {
     for (const key of ['og:title', 'og:description', 'og:image', 'og:url']) if (!page.og?.[key]) add(issues, `og-${key.slice(3)}-missing`, 'warn', `missing ${key}`, route);
     if (page.og?.['og:image'] && !/^https?:\/\//.test(page.og['og:image'])) add(issues, 'og-image-relative', 'error', 'og:image is not an absolute URL (social platforms will not fetch it)', route, page.og['og:image']);
     if (!page.twitterCard) add(issues, 'twitter-card-missing', 'warn', 'missing twitter:card', route);
+    const social = { title: page.title, description: page.description, og: page.og, twitter: { ...page.twitter, card: page.twitterCard } };
+    for (const finding of [...socialMetaFindings(social), ...imageFindings(page.ogImage)]) add(issues, finding.id, finding.severity === 'error' ? 'error' : 'warn', finding.message, route, finding.detail);
     for (const block of page.jsonLd ?? []) if (!block.ok) add(issues, 'jsonld-invalid', 'error', 'JSON-LD does not parse', route);
     if (page.images?.unsized > 0) add(issues, 'img-unsized', 'warn', 'images without width/height (layout shift)', route, `${page.images.unsized}/${page.images.total}`);
     if (page.hreflang?.length > 0 && page.canonical && !page.hreflang.includes(page.canonical)) add(issues, 'hreflang-self', 'warn', 'hreflang set lacks a self-reference to the canonical URL', route);

@@ -114,6 +114,16 @@
       "use": "headers-deploy"
     },
     {
+      "task": "font loading, web fonts, font preload, font-display, font cache, flash of fallback font, Google Fonts",
+      "use": "site-readiness",
+      "then": "site-readiness fonts --dist dist/client [--url <live>]; fix cache with headers-deploy scaffold-public --apply"
+    },
+    {
+      "task": "validate social previews, og:description length, meta description length, Open Graph image size, Twitter card, opengraph.xyz",
+      "use": "preview-check",
+      "then": "preview-check seo --url <site> --routes /; live: site-quality-smoke run"
+    },
+    {
       "task": "favicon, Open Graph images, brand assets",
       "use": "brand-doctor"
     },

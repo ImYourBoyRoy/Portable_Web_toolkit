@@ -84,6 +84,10 @@ export function buildContentSecurityPolicy(headersConfig = {}) {
     .join('; ');
 }
 
+// NOTE: the blanket one-year rules below for /*.png, /*.jpg, /*.jpeg, /*.webp, /*.avif, /*.svg and /*.ico are NOT immutable and
+// match by extension, not by a hashed file name. A replaced logo or image that keeps its file name is not seen by returning
+// visitors until their copy expires (up to a year). Only fonts (`/*.woff2`) and the hashed `/_astro/*` bundles are immutable.
+// Whether to change these rules is the owner's decision; they are left as they are.
 export function buildPublicCacheBaseline(headersConfig = {}) {
   const ogImagePath = headersConfig.ogImagePath || '/assets/og-image.png';
   return [

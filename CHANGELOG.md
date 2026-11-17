@@ -3,6 +3,22 @@
 All notable changes to Portable Web Toolkit are documented here.  
 Version tags match root `VERSION` and `Web_Toolkit/package.json`.
 
+## [Unreleased]
+
+### Added (social preview checks, opengraph.xyz parity)
+
+- **Search-snippet and social-card limits** in `preview-check seo` and `site-quality-smoke`, from one shared module (`shared/lib/social-meta-rules.mjs`): `og:description` 50-125 characters (previews show about 125, less on mobile), meta description 70-160 (Google cuts near 150-160), title 30-60, `og:title` 60, `twitter:title` 70, `twitter:description` 200, `og:site_name`, `twitter:card` type, and the og:image file (over 1 MB warns, over 5 MB errors, 1200x630 or a 1.91:1 ratio, read from the file header by the new dependency-free `shared/lib/image-info.mjs` for PNG, JPEG, GIF and WebP). An unquoted `og:image` attribute, which WhatsApp ignores, is an error. Lengths count characters, not UTF-16 units. Found because a site with a 189-character description passed every earlier check; it now reports both the meta description and the `og:description`. `preview-check seo --skip-images` skips the og:image fetch. The earlier title (15-65) and description (50-160) bounds became 30-60 and 70-160 to match.
+- `site-quality-smoke` parses `<meta>` tags with a real attribute parser: a description containing an apostrophe was cut at it, entities were not decoded, and tags in a different attribute order were missed, which would have made every length wrong.
+
+### Fixed
+
+- `preview-check` failed with a Node path error when `--project-root` was relative; it is now resolved first.
+
+### Added (font-loading check)
+
+- **`site-readiness fonts`** and a `font-loading` step in `site-readiness run` (`--url` adds a live check): flags a self-hosted font not served `max-age=31536000, immutable` (merged `dist/client/_headers`, or the live response header), a body/heading face with no `<link rel="preload" as="font" type="font/woff2" crossorigin>` in the head (every face, not one per family), an `@font-face` without `font-display` swap/optional, a web font family with no metric-matched fallback face in its stack, and font files from a foreign host (Google Fonts, Typekit, Bunny, CDNs) unless `diagnostics.fonts.allowedHosts` allows it. Found on a site whose body font was not preloaded and whose fonts were revalidated on every visit. Fixture-based tests in `site_readiness/tests/font-loading.test.mjs`.
+- **`cache-headers` readiness step** and a plainer `headers-deploy audit` warning when `public/_headers` is missing or has no managed cache block (the gap that kept the font cache rule from ever applying). `zenith-baseline.mjs` now documents that its one-year image rules are not immutable; the rules themselves are unchanged.
+
 ## [0.6.5] - 2026-11-17
 
 ### Added (setup engine)

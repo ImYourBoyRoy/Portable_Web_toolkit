@@ -314,6 +314,23 @@
           },
           "additionalProperties": true
         },
+        "fonts": {
+          "type": "object",
+          "description": "Font-loading check (site-readiness fonts / the font-loading readiness step).",
+          "properties": {
+            "allowedHosts": {
+              "type": "array",
+              "description": "Foreign hosts the site may load fonts from (e.g. fonts.googleapis.com). Everything else is flagged; self-hosting is the default.",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "preloadExempt": {
+              "type": "array",
+              "description": "Font family names that are deliberately not preloaded (for example a decorative face used below the fold).",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          },
+          "additionalProperties": false
+        },
         "qualitySmoke": {
           "type": "object",
           "properties": {

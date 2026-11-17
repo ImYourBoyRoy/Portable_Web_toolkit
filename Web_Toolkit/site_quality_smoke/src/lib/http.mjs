@@ -45,6 +45,7 @@ function requestImpl(url, options = {}, redirectCount = 0) {
           status: response.statusCode || 0,
           headers: response.headers,
           body: decodeBody(buffer, response.headers),
+          buffer,
           durationMs,
           redirectChain: []
         };

@@ -2,13 +2,14 @@
 /**
  * `preview-check seo`: deterministic on-page SEO audit of a preview or live site.
  *
- * Renders each route (so client-injected tags are seen), extracts title/description/canonical/robots/lang/h1/OG/Twitter/
+ * Renders each route (so client-injected tags are seen), extracts title/description/canonical/robots/lang/h1/OG/Twitter (tag lengths and the og:image's size and shape, per opengraph.xyz's limits)/
  * JSON-LD/hreflang/image sizing, checks internal links (HEAD, redirects not followed), and prints one line per CAUSE.
  * Complements discovery-doctor (sitemap/robots/llms/headers) and WCAGate (accessibility); it does not do keyword or
  * content-strategy work, which needs Search Console data.
  * Exit codes: 0 no errors; 2 errors found; 1 failure.
  */
 
+import { imageInfoFromBytes } from '../../../shared/lib/image-info.mjs';
 import { routesFromSitemap } from '../../../shared/lib/sitemap.mjs';
 import { parseRoutes, resolveBase, withBrowser } from '../lib/browser.mjs';
 import { analyzeLinks, analyzePages, renderIssues } from '../lib/seo-rules.mjs';
@@ -31,11 +32,27 @@ function collectPage() {
     h1: document.querySelectorAll('h1').length,
     og,
     twitterCard: meta('meta[name="twitter:card"]'),
+    twitter: { title: meta('meta[name="twitter:title"]'), description: meta('meta[name="twitter:description"]'), image: meta('meta[name="twitter:image"]') },
     jsonLd,
     hreflang: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((node) => node.getAttribute('href') ?? ''),
     images: { total: images.length, unsized: images.filter((img) => !(img.getAttribute('width') && img.getAttribute('height')) && !img.closest('picture, svg')).length },
     links: [...new Set([...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((href) => href && !/^(mailto:|tel:|javascript:|#)/.test(href)))]
   };
+}
+
+const IMAGE_FETCH_LIMIT_BYTES = 8 * 1024 * 1024;
+
+/** Byte size and pixel dimensions of one og:image, or { error } when it cannot be read. One fetch per distinct URL. */
+async function readOgImage(url) {
+  try {
+    const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20_000), headers: { 'user-agent': 'portable-preview-check/1.0' } });
+    if (!response.ok) return { error: `HTTP ${response.status}` };
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length > IMAGE_FETCH_LIMIT_BYTES) return { bytes: bytes.length };
+    return { bytes: bytes.length, ...(imageInfoFromBytes(bytes) ?? {}) };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 export async function runSeo(flags = {}) {
@@ -71,8 +88,22 @@ export async function runSeo(flags = {}) {
     await context.close();
   });
 
+  const imageProblems = new Map();
+  if (flags['skip-images'] !== true) {
+    const cache = new Map();
+    for (const entry of pages) {
+      const url = entry.og?.['og:image'];
+      if (entry.status || !url || !/^https?:\/\//.test(url)) continue;
+      if (!cache.has(url)) cache.set(url, readOgImage(url));
+      const info = await cache.get(url);
+      if (info.error) imageProblems.set(entry.route, `${url} (${info.error})`);
+      else entry.ogImage = info;
+    }
+  }
+
   const unreachable = pages.filter((entry) => entry.status);
   const issues = analyzePages(pages.filter((entry) => !entry.status), { canonicalHost: flags['canonical-host'] ? String(flags['canonical-host']) : undefined, expectIndexable: flags['allow-noindex'] !== true });
+  if (imageProblems.size > 0) issues.push({ id: 'og-image-unreachable', severity: 'warn', message: 'og:image could not be fetched to check its size and shape', pages: [...imageProblems].map(([route, detail]) => ({ route, detail })) });
   for (const entry of unreachable) issues.unshift({ id: 'route-status', severity: 'error', message: `route returned HTTP ${entry.status}`, pages: [{ route: entry.route }] });
 
   if (flags['skip-links'] !== true) {

@@ -3,33 +3,46 @@
  * Open Graph extraction and live fetch validation for social crawlers.
  */
 
+import { imageInfoFromBytes } from '../../../shared/lib/image-info.mjs';
+import { imageFindings, socialMetaFindings, unquotedOgImage } from '../../../shared/lib/social-meta-rules.mjs';
+
 const FACEBOOK_CRAWLER_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
 
-function readMetaProperty(html = '', property = '') {
-  const escaped = property.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const patterns = [
-    new RegExp(`<meta\\s+property=["']${escaped}["']\\s+content=["']([^"']+)["']`, 'i'),
-    new RegExp(`<meta\\s+content=["']([^"']+)["']\\s+property=["']${escaped}["']`, 'i')
-  ];
-  for (const pattern of patterns) {
-    const match = html.match(pattern);
-    if (match?.[1]) return match[1].trim();
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+function decodeEntities(value = '') {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, body) => {
+    if (body[0] === '#') {
+      const code = body[1].toLowerCase() === 'x' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole;
+    }
+    return ENTITIES[body.toLowerCase()] ?? whole;
+  });
+}
+
+/** Every <meta> tag as an attribute map; quoted values may contain the other quote character (an apostrophe in a description). */
+function metaTags(html = '') {
+  const tags = [];
+  for (const tag of html.matchAll(/<meta\b([^>]*)>/gi)) {
+    const attributes = {};
+    for (const attribute of tag[1].matchAll(/([^\s=/"'>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) {
+      attributes[attribute[1].toLowerCase()] = attribute[2] ?? attribute[3] ?? attribute[4] ?? '';
+    }
+    tags.push(attributes);
+  }
+  return tags;
+}
+
+function readMeta(html, attribute, key) {
+  const wanted = key.toLowerCase();
+  for (const tag of metaTags(html)) {
+    if ((tag[attribute] ?? '').toLowerCase() === wanted && tag.content?.trim()) return decodeEntities(tag.content).trim();
   }
   return '';
 }
 
-function readMetaName(html = '', name = '') {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const patterns = [
-    new RegExp(`<meta\\s+name=["']${escaped}["']\\s+content=["']([^"']+)["']`, 'i'),
-    new RegExp(`<meta\\s+content=["']([^"']+)["']\\s+name=["']${escaped}["']`, 'i')
-  ];
-  for (const pattern of patterns) {
-    const match = html.match(pattern);
-    if (match?.[1]) return match[1].trim();
-  }
-  return '';
-}
+const readMetaProperty = (html, property) => readMeta(html, 'property', property);
+const readMetaName = (html, name) => readMeta(html, 'name', name);
 
 export function openGraphFromHtml(html = '') {
   return {
@@ -45,7 +58,11 @@ export function openGraphFromHtml(html = '') {
     imageAlt: readMetaProperty(html, 'og:image:alt'),
     siteName: readMetaProperty(html, 'og:site_name'),
     twitterCard: readMetaName(html, 'twitter:card'),
-    twitterImage: readMetaName(html, 'twitter:image')
+    twitterTitle: readMetaName(html, 'twitter:title'),
+    twitterDescription: readMetaName(html, 'twitter:description'),
+    twitterImage: readMetaName(html, 'twitter:image'),
+    pageTitle: decodeEntities(html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? '').trim(),
+    metaDescription: readMetaName(html, 'description')
   };
 }
 
@@ -110,6 +127,14 @@ async function probeImage(url, requestUrl, userAgent = '') {
   };
 }
 
+/** Byte size and pixel dimensions of the image (one GET with the default user agent). */
+async function measureImage(url, requestUrl) {
+  const response = await requestUrl(url, { headers: { 'accept-encoding': 'identity' } });
+  const buffer = response.buffer;
+  if (!buffer?.length || response.status < 200 || response.status >= 400) return null;
+  return { bytes: buffer.length, ...(imageInfoFromBytes(buffer) ?? {}) };
+}
+
 export async function openGraphReport(html = '', { origin = '', host = '', requestUrl, allowCrossHostUrl = false } = {}) {
   const tags = openGraphFromHtml(html);
   const imageUrl = tags.image ? new URL(tags.image, origin).toString() : '';
@@ -142,6 +167,15 @@ export async function openGraphReport(html = '', { origin = '', host = '', reque
     facebookImage = await probeImage(imageUrl, requestUrl, FACEBOOK_CRAWLER_UA);
   }
 
+  const measured = defaultImage?.ok ? await measureImage(imageUrl, requestUrl) : null;
+  const social = socialMetaFindings({
+    title: tags.pageTitle,
+    description: tags.metaDescription,
+    og: { 'og:title': tags.title, 'og:description': tags.description, 'og:site_name': tags.siteName, 'og:image': tags.image },
+    twitter: { card: tags.twitterCard, title: tags.twitterTitle, description: tags.twitterDescription, image: tags.twitterImage }
+  });
+  const findings = [...social, ...imageFindings(measured ?? {}), ...(unquotedOgImage(html) ? [{ id: 'og-image-unquoted', severity: 'error', message: 'og:image attribute value is not quoted (WhatsApp ignores it)' }] : [])]
+    .filter((finding) => finding.id !== 'twitter-card-type');
   const warnings = [
     ...new Set([
       ...(defaultImage?.warnings || []),
@@ -161,6 +195,8 @@ export async function openGraphReport(html = '', { origin = '', host = '', reque
     urlHostMatches,
     defaultImage,
     facebookImage,
+    image: measured,
+    findings,
     warnings
   };
 }
@@ -193,6 +229,9 @@ export function summarizeOpenGraphIssues(openGraph = {}) {
   }
   for (const warning of openGraph.warnings || []) {
     issues.push(`Open Graph warning: ${warning}`);
+  }
+  for (const finding of openGraph.findings || []) {
+    issues.push(`Social preview ${finding.severity === 'error' ? 'error' : 'warning'}: ${finding.message}${finding.detail ? ` (${finding.detail})` : ''}.`);
   }
   return issues;
 }
