@@ -16,8 +16,8 @@ npm run styles:check
 |----------|----------|------|
 | `inline-style` | error | Component `<style>` blocks over ~15 meaningful lines |
 | `file-size` | error | Stylesheets over ~500 meaningful lines |
-| `token-placement` | error | `--*` defined outside `tokens.css` / `styles/tokens/` |
-| `duplicate-token` | error | Same custom property name in multiple files |
+| `token-placement` | error | Global design tokens (`:root`, `html`, or `body`) defined outside `tokens.css` / `styles/tokens/`; component-scoped variables and synced `src/kit/` styles remain valid |
+| `duplicate-token` | error | Same site-owned global design token defined in multiple files |
 | `duplicate-rule` | warn | Same large rule block duplicated across files |
 | `architecture` | error/warn | Astro: missing `tokens.css`; `global.css` should import tokens; Layout should import `global.css` once; warn when a flat `src/styles/` tree grows without `layout/` / `components/` |
 | `motion-reduced-guard` | error | `animation-timeline` (scroll-driven) or `@view-transition` in a stylesheet with no `prefers-reduced-motion` guard. A global `animation-duration` reset does not stop either. |

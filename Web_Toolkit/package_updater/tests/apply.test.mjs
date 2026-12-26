@@ -157,3 +157,44 @@ test('release age: fresh packages get tooNew from the full document, old ones sk
   assert.match(hold.liftsWhen, /automatically once wrangler@4\.163\.0 is old enough/);
   assert.deepEqual(hold.options.map((option) => option.id), ['wait', 'bypass-age']);
 });
+
+test('a new major that peers allow is held and listed apart until --allow-major, and the official upgrader is not run past it', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pkg-major-'));
+  const original = { name: 'demo', dependencies: { astro: '^7.4.0', '@astrojs/cloudflare': '^14.4.9' }, devDependencies: { wrangler: '^4.1.0' } };
+  const file = path.join(dir, 'package.json');
+  const reset = () => fs.writeFileSync(file, `${JSON.stringify(original, null, 2)}\n`);
+  const packuments = async () => ({ astro: doc([['7.5.3']]), '@astrojs/cloudflare': doc([['15.0.0'], ['14.4.11']]), wrangler: doc([['4.2.0']]) });
+  let upgraderRuns = 0;
+  const run = async (flags) => {
+    reset();
+    const out = [];
+    const code = await runPackageUpdate({ 'project-root': dir, apply: true, 'skip-install': true, ...flags }, { fetchPackumentsFn: packuments, log: (text) => out.push(text), runAstroUpgradeFn: async () => { upgraderRuns += 1; return { code: 0 }; } });
+    assert.equal(code, 0);
+    return { text: out.join(''), dependencies: JSON.parse(fs.readFileSync(file, 'utf8')).dependencies };
+  };
+
+  const held = await run({});
+  assert.deepEqual(held.dependencies, { astro: '^7.5.3', '@astrojs/cloudflare': '^14.4.11' });
+  assert.match(held.text, /major   @astrojs\/cloudflare \^14\.4\.9 -> \^14\.4\.11 \| latest 15\.0\.0 \| major upgrade 14\.x -> 15\.x/);
+  assert.ok(held.text.indexOf('major   ') > held.text.indexOf('update  wrangler'), 'listed after the routine updates');
+  assert.match(held.text, /skipping @astrojs\/upgrade/);
+  assert.equal(upgraderRuns, 0);
+
+  assert.equal((await run({ 'allow-major': 'wrangler' })).dependencies['@astrojs/cloudflare'], '^14.4.11', 'naming another package does not opt this one in');
+  assert.equal((await run({ 'allow-major': '@astrojs/cloudflare' })).dependencies['@astrojs/cloudflare'], '^15.0.0');
+  assert.equal((await run({ 'allow-major': true })).dependencies['@astrojs/cloudflare'], '^15.0.0');
+  assert.equal(upgraderRuns, 2);
+});
+
+test('holding one major re-solves its partners, and a range that already admits the major is left alone', async () => {
+  const { planUpdates } = await import('../src/commands/update.mjs');
+  const packuments = async () => ({
+    astro: doc([['8.0.0'], ['7.5.3']]),
+    '@astrojs/cloudflare': doc([['15.0.0', { peerDependencies: { astro: '^8.0.0' } }], ['14.4.11', { peerDependencies: { astro: '^7.0.0' } }]]),
+    tool: doc([['3.0.0'], ['2.1.0']])
+  });
+  const plan = await planUpdates({ dependencies: { astro: '^7.4.0', '@astrojs/cloudflare': '^14.4.9', tool: '>=2' } }, { anchors: ['astro'] }, { fetchPackumentsFn: packuments });
+  assert.deepEqual(plan.failed, []);
+  assert.deepEqual(Object.fromEntries([...plan.changes, ...plan.holds].map((entry) => [entry.name, entry.to])), { astro: '^7.5.3', '@astrojs/cloudflare': '^14.4.11', tool: '>=3.0.0' });
+  assert.deepEqual(plan.holds.filter((hold) => hold.major).map((hold) => hold.name), ['astro', '@astrojs/cloudflare']);
+});

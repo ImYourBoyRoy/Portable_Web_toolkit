@@ -12,7 +12,7 @@ Manual:
 
 ```bash
 cd Web_Toolkit
-pnpm install              # npm install --allow-git=all when pnpm is absent
+pnpm install --config.lockfile=false  # npm install --package-lock=false when pnpm is absent
 ```
 
 The engine installs with pnpm when it is installed and with npm otherwise (`PORTABLE_TOOLKIT_PM=npm|pnpm` overrides). npm 12+ defaults `allow-git=none`; this toolkit ships [`Web_Toolkit/.npmrc`](../.npmrc) with `allow-git=all` so that known GitHub dependency can install.
@@ -41,3 +41,14 @@ node ./wcag_auditor/bin/wcag-auditor.mjs doctor --update-engine
 ```
 
 Optional pin for one machine only: `WCAGATE_REF=<tag-or-branch>` (git ref, not a filesystem path). Leave it unset to always get the latest release.
+
+## Testing the wrapper against an unpublished engine
+
+Toolkit sites always use the published engine. To check wrapper changes against a WCAGate version that is not tagged yet, copy that package to a temporary folder and name it explicitly:
+
+```bash
+rsync -a --exclude .git --exclude node_modules <wcagate-source>/ /tmp/wcagate-next/
+WCAGATE_ROOT=/tmp/wcagate-next node ./Web_Toolkit/wcag_auditor/bin/wcag-auditor.mjs run --site-profile <profile>
+```
+
+Every command announces the override on stderr. A path inside `AI/wcag-auditor` is still refused: a copy keeps a half-edited checkout out of an audit. Unset the variable afterwards, and never report a site's gate from such a run.

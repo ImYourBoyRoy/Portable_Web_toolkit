@@ -90,7 +90,7 @@
       "then": "preview-check lighthouse for local previews"
     },
     {
-      "task": "horizontal overflow, responsive layout, reduced motion",
+      "task": "horizontal overflow, responsive layout, buttons overlap or cut off on phone, reduced motion",
       "use": "preview-check",
       "then": "layout, motion"
     },

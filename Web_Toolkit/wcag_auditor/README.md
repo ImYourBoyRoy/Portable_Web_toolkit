@@ -29,6 +29,45 @@ pnpm exec playwright install chromium
 
 With a site profile and no checked-in config, `run --site-profile …` implies ephemeral `--from-profile`. Checked-in configs may be `wcag-auditor.config.mjs` (toolkit) or `wcagate.config.mjs` (engine).
 
+### Page states: audit interactive pages after interaction
+
+A route is audited as first painted, so a tool, menu or dialog is mostly blank. List the states worth checking in the profile (WCAGate 2.5+):
+
+```json
+"diagnostics": {
+  "wcagAuditor": {
+    "concurrency": 3,
+    "states": [
+      { "name": "menu open", "path": "/", "steps": [{ "action": "click", "selector": "#mobileMenuBtn" }] },
+      {
+        "name": "qr result",
+        "path": "/tools/qr-code-generator/",
+        "steps": [
+          { "action": "fill", "selector": "#qr-text", "value": "https://example.com" },
+          { "action": "openDetails" },
+          { "action": "waitFor", "selector": "#qr-preview svg", "state": "visible" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+| Action | Fields |
+|--------|--------|
+| `click`, `check`, `uncheck`, `expectVisible` | `selector` |
+| `fill`, `selectOption` | `selector`, `value` |
+| `press` | `selector`, `key` |
+| `openDetails` | `selector` (optional; without it every `<details>` opens) |
+| `waitFor` | `selector`, `state` (`visible`, `hidden`, `attached`, `detached`) |
+| `waitForURL` / `waitForTimeout` / `setViewport` | `url` / `milliseconds` / `width`, `height` |
+
+- States run in addition to the routes and get the same color-scheme and viewport matrix. Names must be unique: findings carry them.
+- `--states <file>` (JSON array, or `{ "states": [...] }`, relative to the project root) replaces the profile's list for one run.
+- `--routes` keeps only the states of those pages and says how many it left out. `--skip-states` leaves all of them out and says so.
+- `--concurrency <n>` sets how many scenarios run at once.
+- An engine older than 2.5 is refused (exit 2) when states or `--concurrency` are requested; they are never skipped silently.
+
 ## After every run
 
 1. Tell the user the gate: exit `0` pass, `1` blocking, `2` execution/config/missing engine, `3` unresolved.

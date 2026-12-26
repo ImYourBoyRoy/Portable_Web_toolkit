@@ -8,9 +8,9 @@
 | **Toolkit Release** | `v0.6.5` | [`VERSION`](./VERSION) |
 | **Node.js Engine Target** | `>=26` | [`package.json`](./package.json) |
 | **Node.js Runtime Pin** | `26` | [`.node-version`](./.node-version) |
-| **Astro Framework** | `^7.4.12` | [`site-starter/workers.package.json`](./site-starter/workers.package.json) |
-| **@astrojs/cloudflare** | `^14.4.8` | [`site-starter/workers.package.json`](./site-starter/workers.package.json) |
-| **Cloudflare Wrangler** | `^4.162.0` | [`site-starter/workers.package.json`](./site-starter/workers.package.json) |
+| **Astro Framework** | `^7.5.3` | [`site-starter/workers.package.json`](./site-starter/workers.package.json) |
+| **@astrojs/cloudflare** | `^14.4.11` | [`site-starter/workers.package.json`](./site-starter/workers.package.json) |
+| **Cloudflare Wrangler** | `^4.177.0` | [`site-starter/workers.package.json`](./site-starter/workers.package.json) |
 <!-- VERSIONS:END -->
 
 [GitHub](https://github.com/imyourboyroy/Portable_Web_toolkit) ·
@@ -23,6 +23,8 @@ from AI coding agents, including Codex, Cursor, Claude, and Antigravity.
 You get ready-made **agent skills**, **command-line tools** for build/deploy/discovery, and **starter templates** for new sites. Your actual website lives in its own project folder — not in this repo.
 
 > Version table above is generated from repo truth — refresh with `node ./scripts/sync-readme-versions.mjs`.
+
+Toolkit Node modules use version ranges without npm or pnpm lockfiles; `pnpm-workspace.yaml` configures `lockfile: false`. Client websites follow their own package-manager instructions. The core WCAGate engine can be refreshed with `pnpm --dir Web_Toolkit install --config.lockfile=false`.
 
 ---
 

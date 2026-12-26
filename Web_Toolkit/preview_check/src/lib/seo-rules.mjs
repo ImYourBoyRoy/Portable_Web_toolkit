@@ -63,8 +63,22 @@ export function analyzePages(pages, options = {}) {
   return [...issues.values()].sort((a, b) => (a.severity === b.severity ? b.pages.length - a.pages.length : a.severity === 'error' ? -1 : 1));
 }
 
-/** Broken and redirecting internal links: { target, status, from[] }. */
-export function analyzeLinks(rawChecked) {
+/** Host a redirect leaves this site for, or null when it stays (relative, or one of siteHosts). */
+function externalHost(location, siteHosts) {
+  if (!location || siteHosts.length === 0) return null;
+  try {
+    const { host } = new URL(location, `http://${siteHosts[0]}`);
+    return siteHosts.includes(host) ? null : host;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Broken and redirecting internal links: { target, status, location?, from[] }.
+ * Redirects that leave the site (options.siteHosts) are deliberate routes, so they fold into one info entry.
+ */
+export function analyzeLinks(rawChecked, { siteHosts = [] } = {}) {
   // /contact and /contact?topic=ai are one cause: fold query variants of the same path and status together.
   const folded = new Map();
   for (const entry of rawChecked) {
@@ -75,21 +89,34 @@ export function analyzeLinks(rawChecked) {
   }
   const checked = [...folded.values()];
   const issues = [];
+  const external = { routes: 0, hosts: new Set(), from: new Set() };
   for (const entry of checked) {
-    if (entry.status >= 400 || entry.status === 0) issues.push({ id: 'link-broken', severity: 'error', message: `broken internal link ${entry.target} (${entry.status || 'no response'})`, pages: entry.from.map((route) => ({ route })) });
+    const host = entry.status >= 300 && entry.status < 400 ? externalHost(entry.location, siteHosts) : null;
+    if (host) {
+      external.routes += 1;
+      external.hosts.add(host);
+      for (const route of entry.from) external.from.add(route);
+    } else if (entry.status >= 400 || entry.status === 0) issues.push({ id: 'link-broken', severity: 'error', message: `broken internal link ${entry.target} (${entry.status || 'no response'})`, pages: entry.from.map((route) => ({ route })) });
     else if (entry.status >= 300) issues.push({ id: 'link-redirect', severity: 'warn', message: `internal link ${entry.target} redirects (${entry.status})${entry.location ? ` to ${entry.location}` : ''}; link the final URL`, pages: entry.from.map((route) => ({ route })) });
   }
-  return issues.sort((a, b) => (a.severity === b.severity ? b.pages.length - a.pages.length : a.severity === 'error' ? -1 : 1));
+  issues.sort((a, b) => (a.severity === b.severity ? b.pages.length - a.pages.length : a.severity === 'error' ? -1 : 1));
+  if (external.routes > 0) {
+    issues.push({ id: 'link-external-redirect', severity: 'info', message: `${external.routes} internal link${external.routes === 1 ? '' : 's'} redirect to another site (${[...external.hosts].sort().join(', ')}); fine for download and outbound routes`, pages: [...external.from].map((route) => ({ route })) });
+  }
+  return issues;
 }
+
+const LABELS = { error: 'ERR ', warn: 'WARN', info: 'INFO' };
 
 export function renderIssues(issues, { total, maxPages = 4 } = {}) {
   const errors = issues.filter((issue) => issue.severity === 'error').length;
-  const lines = [`seo: ${total} page${total === 1 ? '' : 's'} | ${errors} error cause${errors === 1 ? '' : 's'}, ${issues.length - errors} warning cause${issues.length - errors === 1 ? '' : 's'}`];
+  const warnings = issues.filter((issue) => issue.severity === 'warn').length;
+  const lines = [`seo: ${total} page${total === 1 ? '' : 's'} | ${errors} error cause${errors === 1 ? '' : 's'}, ${warnings} warning cause${warnings === 1 ? '' : 's'}`];
   for (const issue of issues) {
     const shown = issue.pages.slice(0, maxPages).map((page) => (page.detail ? `${page.route} (${page.detail})` : page.route)).join(' ');
     const more = issue.pages.length > maxPages ? ` +${issue.pages.length - maxPages}` : '';
-    lines.push(`${issue.severity === 'error' ? 'ERR ' : 'WARN'} ${issue.id}: ${issue.message} | ${issue.pages.length} page${issue.pages.length === 1 ? '' : 's'}: ${shown}${more}`);
+    lines.push(`${LABELS[issue.severity]} ${issue.id}: ${issue.message} | ${issue.pages.length} page${issue.pages.length === 1 ? '' : 's'}: ${shown}${more}`);
   }
-  if (issues.length === 0) lines.push('no issues');
+  if (errors + warnings === 0) lines.push('no issues');
   return `${lines.join('\n')}\n`;
 }

@@ -31,8 +31,8 @@ function modernEngine(calls = []) {
 const OLD_ENGINE = { TOOLKIT_VERSION: '2.3.1', applyRunOverrides: () => {} };
 
 test('engine features are detected from the API, not a version string', () => {
-  assert.deepEqual(detectEngineFeatures(modernEngine()), { matrix: true, sitemap: true, baseline: true, probes: true, agent: false });
-  assert.deepEqual(detectEngineFeatures(OLD_ENGINE), { matrix: false, sitemap: false, baseline: false, probes: false, agent: false });
+  assert.deepEqual(detectEngineFeatures(modernEngine()), { matrix: true, sitemap: true, baseline: true, probes: true, agent: false, states: false });
+  assert.deepEqual(detectEngineFeatures(OLD_ENGINE), { matrix: false, sitemap: false, baseline: false, probes: false, agent: false, states: false });
 });
 
 test('flags win over the site profile and baseline flags default to the committed path', () => {
@@ -164,4 +164,73 @@ test('the previous run is the newest earlier output folder of the same site, nev
   assert.equal(findLatestRunFile(path.join(root, 'missing'), 'demo'), null);
   assert.equal(safeSiteId('a b/c'), 'a-b-c');
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+const STATES = [
+  { name: 'menu open', path: '/', steps: [{ action: 'click', selector: '#menu' }] },
+  { name: 'result shown', path: '/tools/qr/', steps: [{ action: 'fill', selector: '#text', value: 'hi' }, { action: 'openDetails' }] }
+];
+const stateProfile = (extra = {}) => ({ diagnostics: { wcagAuditor: { states: STATES, ...extra } } });
+
+function statesEngine(calls = [], errors = []) {
+  return { ...modernEngine(calls), TOOLKIT_VERSION: '2.5.0', validateStates: (states) => { calls.push(['validateStates', states.length]); return errors; } };
+}
+
+async function runOverlays(api, flags = {}, profile = {}, projectRoot = '/p') {
+  const logs = [];
+  const config = { adapters: [{ type: 'playwright-axe', baseURL: 'http://127.0.0.1:4321' }] };
+  await applyOverlays({ api, config, flags, profile, projectRoot, log: (message) => logs.push(message) });
+  return logs;
+}
+
+test('profile states and concurrency reach the engine in one overlay call, after validation', async () => {
+  const calls = [];
+  const logs = await runOverlays(statesEngine(calls), {}, stateProfile({ concurrency: 3 }));
+  assert.deepEqual(calls, [['validateStates', 2], ['applyRunOverrides', { states: STATES, concurrency: 3 }]]);
+  assert.match(logs.join(), /2 page state\(s\) from diagnostics\.wcagAuditor\.states/);
+});
+
+test('states or concurrency on an engine without them fail; nothing is skipped silently', async () => {
+  const old = { ...modernEngine(), TOOLKIT_VERSION: '2.4.2' };
+  await assert.rejects(runOverlays(old, {}, stateProfile()), /diagnostics\.wcagAuditor\.states needs WCAGate 2\.5 or newer; the installed engine is 2\.4\.2.*--update-engine/s);
+  await assert.rejects(runOverlays(old, { concurrency: '2' }), /--concurrency needs WCAGate 2\.5/);
+  const logs = await runOverlays(old, { 'skip-states': true }, stateProfile());
+  assert.match(logs.join(), /2 page state\(s\) in the profile NOT audited/);
+  assert.deepEqual(await runOverlays(old, {}, { diagnostics: { wcagAuditor: { states: [] } } }), []);
+});
+
+test('invalid states report every engine message', async () => {
+  await assert.rejects(runOverlays(statesEngine([], ['states[0].path is bad', 'states[1].name must be unique']), {}, stateProfile()), /Invalid diagnostics\.wcagAuditor\.states:\n- states\[0\]\.path is bad\n- states\[1\]/);
+  await assert.rejects(runOverlays(statesEngine(), {}, { diagnostics: { wcagAuditor: { states: {} } } }), /must be an array/);
+  await assert.rejects(runOverlays(statesEngine(), { concurrency: '0' }), /positive whole number/);
+});
+
+test('--routes keeps only the profile states of those pages and says what it left out', async () => {
+  const calls = [];
+  const logs = await runOverlays(statesEngine(calls), { routes: '/tools/qr' }, stateProfile());
+  assert.deepEqual(calls.at(-1)[1], { routes: ['/tools/qr'], states: [STATES[1]] });
+  assert.match(logs.join(), /1 on other routes left out by --routes/);
+});
+
+test('--states reads a file from the project root, replaces the profile states, and rejects a useless file', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wcag-states-'));
+  try {
+    fs.writeFileSync(path.join(root, 'array.json'), JSON.stringify([STATES[0]]));
+    fs.writeFileSync(path.join(root, 'object.json'), JSON.stringify({ states: [STATES[1]] }));
+    fs.writeFileSync(path.join(root, 'empty.json'), '[]');
+    for (const [file, expected] of [['array.json', STATES[0]], ['object.json', STATES[1]]]) {
+      const calls = [];
+      await runOverlays(statesEngine(calls), { states: file, routes: '/other/' }, stateProfile(), root);
+      assert.deepEqual(calls.at(-1)[1].states, [expected]);
+    }
+    await assert.rejects(runOverlays(statesEngine(), { states: 'empty.json' }, {}, root), /non-empty array/);
+    await assert.rejects(runOverlays(statesEngine(), { states: 'missing.json' }, {}, root), /could not read/);
+    await assert.rejects(runOverlays(statesEngine(), { states: true }, {}, root), /needs a JSON file/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  assert.deepEqual(engineCliArgs({ states: 's.json', concurrency: '2' }), ['--states', 's.json', '--concurrency', '2']);
 });

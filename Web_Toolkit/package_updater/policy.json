@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "Toolchain update policy for Portable Web Toolkit sites and starters. Versions are never pinned here; the resolver picks the newest set whose peerDependencies and dependencies agree (so TypeScript stays on 6.x while @astrojs/check peers ^5 || ^6, and lifts itself the day a release allows 7).",
+  "description": "Toolchain update policy for Portable Web Toolkit sites and starters. Versions are never pinned here; the resolver picks the newest set whose peerDependencies and dependencies agree (so TypeScript stays on 6.x while @astrojs/check peers ^5 || ^6). A new major is held and listed apart until --allow-major opts in.",
   "anchors": [
     "astro"
   ],

@@ -337,7 +337,7 @@ Follow [`Web_Toolkit/OPERATIONS.md`](../../Web_Toolkit/OPERATIONS.md):
 | Headers / CSP | `headers-deploy` before first production publish |
 | WCAG | `Web_Toolkit/wcag_auditor` wrapper; engine via `cd Web_Toolkit && pnpm install`; Playwright peers in the **client** project |
 | Instagram | Optional skill; only with user consent + `INSTAGRAM_USERNAME` |
-| package-updater | Latest floors; TypeScript stays `^6.0.3` until `@astrojs/check` peers allow 7 |
+| package-updater | Latest floors; new majors held until `--allow-major`; TypeScript stays `^6.0.3` until `@astrojs/check` peers allow 7 |
 | Privacy / export | `privacy-check` + `toolkit-purge` before sharing a toolkit copy |
 | Multi-agent homes | PWT router globally per agent; Cloudflare plugin optional per agent; do not dump heavy PWT skills into global homes |
 

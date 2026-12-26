@@ -1,5 +1,6 @@
 # pnpm 12 reads project settings from this file (the package.json "pnpm" field is ignored).
 # Copy to the project root next to package.json. npm users keep using package.json "overrides" / "allowScripts".
+lockfile: false
 
 # Dependencies allowed to run install scripts (native binaries). pnpm fails the install on any other build script.
 allowBuilds:
@@ -11,3 +12,8 @@ allowBuilds:
 overrides:
   yaml: ^2.9.1
   yaml-language-server: ^2.0.0
+  # svgo 4 (used by Astro) still asks for css-select 6 and domutils 3, which carry a high advisory. Remove these three
+  # once `pnpm audit` is clean without them.
+  css-select: ^7.0.0
+  css-what: ^8.1.0
+  domutils: ^4.1.2

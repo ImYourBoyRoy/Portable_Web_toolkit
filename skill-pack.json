@@ -75,7 +75,7 @@
       "status": "stable",
       "install_by_default": false,
       "path": "skills/site-maintenance",
-      "content_sha256": "704ede9cbef9ec0c925ce4f66190e4fadadab6cb372bb216cecce4148215228d"
+      "content_sha256": "659b9e30a6d23b4e69a714e69b66cd57118a225fd9ab2f4ef950935c2909fb3b"
     },
     {
       "name": "site-onboarding",
@@ -102,7 +102,7 @@
       "status": "stable",
       "install_by_default": false,
       "path": "skills/site-starter",
-      "content_sha256": "6fdd10dc84ec33d17171a6be5d31e754abb082a06e408beef7522cebae054fd4"
+      "content_sha256": "0b873e6d7e44e871f7ba22cc807a0340fdce9f20c7ec4b3bef8d1771369ee7c8"
     },
     {
       "name": "site-templates",
@@ -129,7 +129,7 @@
       "status": "stable",
       "install_by_default": false,
       "path": "skills/toolkit-update",
-      "content_sha256": "791221158449039ae13b342f7395f0dbc7f40cfef0217206d32a9f9b94ae26ca"
+      "content_sha256": "534d0fff9f6b47299c6eb1ce8df53f7e1e466c61fd100dedc6ef5b45b0185dcd"
     },
     {
       "name": "vectorize-pipeline",
@@ -147,7 +147,7 @@
       "status": "stable",
       "install_by_default": false,
       "path": "skills/wcag-auditor",
-      "content_sha256": "1bc6956ddc1380cb9ee50ead7d45d861b8f706de614bf79c0e47efe63d2d69e3"
+      "content_sha256": "f8e245f8555f6b8735b0512a3e64edc50d726d552ba52e0708c55dc6b7e7f2ff"
     }
   ]
 }

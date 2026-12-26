@@ -4,7 +4,7 @@
  * Portable Web Toolkit WCAG Auditor CLI.
  *
  * Site-profile / Astro wrapper around WCAGate (`@imyourboyroy/wcagate`).
- * Never resolves AI/ sibling checkouts. Missing engine: npm install in Web_Toolkit/.
+ * Never resolves AI/ sibling checkouts. Missing engine: lockless pnpm install in Web_Toolkit/.
  */
 
 import { parseCliArgs as sharedParseCliArgs } from '../../shared/lib/cli.mjs';
@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findLatestRunFile } from '../src/toolkit/latest-run.mjs';
-import { DEFAULT_BASELINE_FILE, applyOverlays, detectEngineFeatures, engineCliArgs, finishOverlays } from '../src/toolkit/overlays.mjs';
+import { DEFAULT_BASELINE_FILE, applyOverlays, checkStates, detectEngineFeatures, engineCliArgs, finishOverlays, requestedStates, requireFeature } from '../src/toolkit/overlays.mjs';
 
 const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHARED_HELP = path.resolve(MODULE_ROOT, '../shared/lib/help.mjs');
@@ -113,6 +113,9 @@ async function runToolkitMode(argv) {
         { name: '--max-routes <n>', description: 'Cap routes taken from the sitemap (default 50).' },
         { name: '--color-schemes <light,dark>', description: 'Run every route in each color scheme. Needs WCAGate 2.4+.' },
         { name: '--viewports <mobile,tablet,desktop>', description: 'Run every route at each viewport preset. Needs WCAGate 2.4+.' },
+        { name: '--states <file>', description: 'Also audit pages after interaction: JSON array of { name, path, steps } (relative to the project root). Replaces the profile states. Needs WCAGate 2.5+.' },
+        { name: '--skip-states', description: 'Do not audit the page states listed in the profile (the run says how many were left out).' },
+        { name: '--concurrency <n>', description: 'Scenarios audited at once. Needs WCAGate 2.5+.' },
         { name: '--baseline [file]', description: `Only findings absent from the baseline block the gate (default ${DEFAULT_BASELINE_FILE}).` },
         { name: '--write-baseline [file]', description: 'Record current findings as the known baseline after the run.' },
         { name: '--skip-playwright-install', description: 'Do not auto-install Playwright peers/Chromium when missing.' },
@@ -131,18 +134,20 @@ async function runToolkitMode(argv) {
         'wcag-auditor run --site-profile ../site-profiles/example-workers.json --base-url http://127.0.0.1:4321',
         'wcag-auditor run --site-profile ../site-profiles/example-workers.json --from-profile',
         'wcag-auditor run --site-profile ../site-profiles/example-workers.json --base-url http://127.0.0.1:4321 --sitemap --color-schemes light,dark --viewports mobile,desktop',
+        'wcag-auditor run --site-profile ../site-profiles/example-workers.json --base-url http://127.0.0.1:4321 --states wcag-audit/states.json --concurrency 3',
         'wcag-auditor run --project-root . --base-url http://127.0.0.1:4321 --write-baseline   # adopt on a legacy site',
         'wcag-auditor run --project-root . --base-url http://127.0.0.1:4321 --baseline          # only new findings block',
         'wcag-auditor core-path'
       ],
       notes: [
         'Engine is github:imyourboyroy/WCAGate, installed into Web_Toolkit/node_modules.',
-        'If the engine is missing: cd Web_Toolkit && npm install --allow-git=all',
+        'If the engine is missing: cd Web_Toolkit && pnpm install --config.lockfile=false',
         'Prefer a checked-in wcag-auditor.config.mjs or wcagate.config.mjs; with --site-profile and no config, --from-profile is implied.',
+        'Interactive pages: list their states in the profile (diagnostics.wcagAuditor.states) so menus, results and dialogs are audited, not only the first paint.',
         'Playwright peers install in the client project; Chromium is auto-installed unless --skip-playwright-install.',
         'After run, tell the user the gate (0/1/2/3) and findings with file:line. Optional HTML: results.html (serve) — not a GUI.',
         'Never resolve AI/wcag-auditor. core-path should contain node_modules/@imyourboyroy/wcagate.',
-        coreRoot ? `WCAGate engine: ${coreRoot}` : 'Run `wcag-auditor core-path` after npm install in Web_Toolkit/.',
+        coreRoot ? `WCAGate engine: ${coreRoot}` : 'Run `wcag-auditor core-path` after a lockless install in Web_Toolkit/.',
         'Contrast on gradients, images, and glass is measured from rendered pixels (WCAGate 2.4+), so it fails or passes instead of staying unresolved.',
         'Evidence gate only — does not certify WCAG conformance.'
       ],
@@ -302,9 +307,12 @@ async function runToolkitMode(argv) {
     const configPath = await resolveConfigPath(projectRoot, flags, resolved?.profile || null);
     if (!configPath) throw new Error(`No accessibility configuration found from ${projectRoot}`);
     const config = await api.loadConfig(configPath, { cwd: projectRoot });
+    const states = requestedStates(flags, resolved?.profile ?? {}, projectRoot);
+    checkStates(api, states);
     console.log(`Valid configuration: ${config.configPath}`);
     console.log(`Project: ${config.project.name}`);
     console.log(`Adapters: ${config.adapters.length}`);
+    if (states.states.length > 0) console.log(`States: ${states.states.length}`);
     console.log(`Output: ${config.outputDirectory}`);
     console.log(`Engine: ${resolveCoreRoot(engineOptions(flags))}`);
     return 0;
@@ -396,6 +404,12 @@ async function runToolkitMode(argv) {
   if (primary === 'run') {
     if (flags['site-profile'] || flags.profile || flags['project-root'] || flags['from-profile'] || flags.config) {
       return runWithToolkit(flags, api);
+    }
+    // An older engine CLI would ignore these flags, so refuse here instead.
+    for (const name of ['states', 'concurrency']) {
+      if (flags[name] === undefined) continue;
+      if (flags[name] === true) throw new Error(`--${name} needs a value.`);
+      requireFeature(api, 'validateStates', `--${name}`, detectEngineFeatures(api).states, '2.5');
     }
     const args = ['run'];
     if (flags.config) args.push('--config', String(flags.config));

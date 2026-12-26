@@ -1,7 +1,7 @@
 # START HERE — toolkit WCAG wrapper
 
 ```bash
-cd Web_Toolkit && npm install --allow-git=all   # first clone / missing engine
+cd Web_Toolkit && pnpm install --config.lockfile=false   # first clone / missing engine
 node ./Web_Toolkit/wcag_auditor/bin/wcag-auditor.mjs help
 node ./Web_Toolkit/wcag_auditor/bin/wcag-auditor.mjs core-path
 # → …/Web_Toolkit/node_modules/@imyourboyroy/wcagate

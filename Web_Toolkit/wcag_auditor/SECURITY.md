@@ -19,4 +19,4 @@ Report vulnerabilities privately to the project maintainer. Include the affected
 
 ## Dependency policy
 
-The core intentionally has no runtime package dependencies. Playwright, axe-core integration, and Svelte are optional peer dependencies installed by projects that use those adapters. Keep lockfiles enabled and review peer upgrades before release.
+The core intentionally has no runtime package dependencies. Playwright, axe-core integration, and Svelte are optional peer dependencies installed by projects that use those adapters. Keep dependency ranges current and review peer upgrades before release. Toolkit installs are lockless by project configuration; verify the resolved package versions after refresh.

@@ -22,9 +22,9 @@ function printHelp() {
     name: 'package-updater',
     summary: 'Peer-aware toolchain updates: newest compatible dependency ranges, Astro via its official upgrader, verified or rolled back.',
     usage: [
-      'package-updater run --project-root <path> [--apply] [--skip-astro-upgrade] [--astro-tag <tag>] [--package-manager pnpm|npm|yarn|bun] [--skip-install] [--skip-verify]',
+      'package-updater run --project-root <path> [--apply] [--allow-major [a,b]] [--skip-astro-upgrade] [--astro-tag <tag>] [--package-manager pnpm|npm|yarn|bun] [--skip-install] [--skip-verify]',
       'package-updater migrate [--to pnpm] --project-root <path> [--apply] [--allow-builds a,b] [--deny-builds c,d] [--skip-install] [--skip-verify]',
-      'package-updater refresh-starters [--apply] [--offline]',
+      'package-updater refresh-starters [--apply] [--allow-major [a,b]] [--offline]',
       'package-updater doctor [--offline] [--strict]',
     ],
     commands: [
@@ -39,6 +39,7 @@ function printHelp() {
     flags: [
       { name: '--project-root <path>', description: 'Target project root directory.' },
       { name: '--apply', description: 'Apply @astrojs/upgrade (not dry-run) and write updated pin ranges to package.json.' },
+      { name: '--allow-major [csv]', description: 'Take new major versions: of the named packages, or of every package when no names are given. Without it a major is listed under "major" and held.' },
       { name: '--skip-astro-upgrade', description: 'Skip the official @astrojs/upgrade step (pins only).' },
       { name: '--astro-tag <tag>', description: 'Dist-tag for @astrojs/upgrade (default: latest). Example: beta.' },
       { name: '--package-manager <name>', description: 'pnpm (default when installed), npm, yarn, or bun. Detected from the lockfile otherwise.' },
@@ -52,12 +53,14 @@ function printHelp() {
     examples: [
       'package-updater run --project-root .',
       'package-updater run --project-root . --apply',
+      'package-updater run --project-root . --apply --allow-major @astrojs/cloudflare',
       'package-updater run --project-root . --apply --astro-tag latest',
       'package-updater run --project-root . --skip-astro-upgrade --apply',
     ],
     notes: [
-      'Nothing is pinned exactly. The resolver picks the newest set whose peerDependencies/dependencies agree; a package held back (typescript 6.x while @astrojs/check peers ^5 || ^6) is printed with its reason and lifts itself on the first run after a release that allows the new major.',
-      'Astro majors: @astrojs/upgrade runs first; if an integration has no release for the new Astro major, Astro holds on the previous major and the laggard is named.',
+      'Nothing is pinned exactly. The resolver picks the newest set whose peerDependencies/dependencies agree; a package held back (typescript 6.x while @astrojs/check peers ^5 || ^6) is printed with its reason. Once a release allows the new major it is offered as a major upgrade.',
+      'New majors are never mixed into routine updates: they are held and listed apart until --allow-major opts in, because they carry migrations. While an astro or @astrojs/* major is pending, @astrojs/upgrade is skipped (it would take it) and the resolver updates the minors.',
+      'Astro majors (with --allow-major): @astrojs/upgrade runs first; if an integration has no release for the new Astro major, Astro holds on the previous major and the laggard is named.',
       'Policy: package_updater/policy.json (anchors, documented holds, ignore, acceptPeerConflicts) plus an optional toolchain.policy.json in the project. A hold or an accepted risk needs a reason.',
       "For a held package the report names the blocker, what its newest release declares, when the hold lifts, and the options (wait, accept the risk in policy with the user's approval, replace the laggard). Explain these to the user; do not silently force a major.",
       'Preserves the existing range operator on each range (^ default, ~ kept, >= kept and bounded below a held-back major).',

@@ -10,7 +10,7 @@ Follow the `HOW_TO.md` § Healthy order of operations and § Full maintenance lo
 ## Default order (checkpoints)
 
 1. Update local agent environment if needed (ask before privileged installs).
-2. `package-updater` on client `package.json` (runs `npx @astrojs/upgrade` for Astro sites; TypeScript stays on ^6.x) → approve → `npm install`.
+2. `package-updater` on client `package.json` (runs `npx @astrojs/upgrade` for Astro sites; TypeScript stays on ^6.x; new majors are listed as `major` and held until `--allow-major <package>`) → approve → `npm install`.
 3. Local cache purge → `check` → `build` → `discovery-doctor`.
 4. Media / fonts / legal / cookies (HOW_TO §8): prefer WebP/AVIF/SVG, self-hosted fonts, legal page, cookies notice when analytics are on.
 5. Local / staging smoke.

@@ -4,6 +4,8 @@
  *
  * Renders each route (so client-injected tags are seen), extracts title/description/canonical/robots/lang/h1/OG/Twitter (tag lengths and the og:image's size and shape, per opengraph.xyz's limits)/
  * JSON-LD/hreflang/image sizing, checks internal links (HEAD, redirects not followed), and prints one line per CAUSE.
+ * An internal link that redirects to another site (a download route, for example) is deliberate: those share one INFO line.
+ * Pages and links are checked a few at a time (`--concurrency`); the report order is fixed.
  * Complements discovery-doctor (sitemap/robots/llms/headers) and WCAGate (accessibility); it does not do keyword or
  * content-strategy work, which needs Search Console data.
  * Exit codes: 0 no errors; 2 errors found; 1 failure.
@@ -12,6 +14,7 @@
 import { imageInfoFromBytes } from '../../../shared/lib/image-info.mjs';
 import { routesFromSitemap } from '../../../shared/lib/sitemap.mjs';
 import { parseRoutes, resolveBase, withBrowser } from '../lib/browser.mjs';
+import { mapPool, resolveConcurrency } from '../lib/pool.mjs';
 import { analyzeLinks, analyzePages, renderIssues } from '../lib/seo-rules.mjs';
 
 /** Runs in the page. */
@@ -59,6 +62,7 @@ export async function runSeo(flags = {}) {
   const projectRoot = flags['project-root'] ? String(flags['project-root']) : process.cwd();
   const base = resolveBase(flags);
   const origin = new URL(base).origin;
+  const concurrency = resolveConcurrency(flags);
   let routes = parseRoutes(flags.routes);
   if (flags.sitemap) {
     const found = await routesFromSitemap({ baseUrl: base, source: typeof flags.sitemap === 'string' ? flags.sitemap : undefined, limit: Number(flags['max-routes'] || 60) });
@@ -66,27 +70,31 @@ export async function runSeo(flags = {}) {
     process.stderr.write(`sitemap ${found.source}: ${routes.length} route(s)${found.truncated ? ' (truncated; raise --max-routes)' : ''}\n`);
   }
 
-  const pages = [];
-  const linkSources = new Map();
-  await withBrowser(projectRoot, async (browser) => {
+  const pages = await withBrowser(projectRoot, async (browser) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    const page = await context.newPage();
-    for (const route of routes) {
-      const response = await page.goto(`${base}${route}`, { waitUntil: 'load' });
-      if (response && response.status() >= 400) { pages.push({ route, status: response.status() }); continue; }
-      await page.waitForTimeout(Number(flags['settle-ms'] || 300));
-      const data = await page.evaluate(collectPage);
-      pages.push({ route, ...data });
-      for (const href of data.links) {
-        let target;
-        try { target = new URL(href, `${base}${route}`); } catch { continue; }
-        if (target.origin !== origin) continue;
-        const key = `${target.pathname}${target.search}`;
-        linkSources.set(key, [...(linkSources.get(key) ?? []), route]);
+    return mapPool(routes, concurrency, async (route) => {
+      const page = await context.newPage();
+      try {
+        const response = await page.goto(`${base}${route}`, { waitUntil: 'load' });
+        if (response && response.status() >= 400) return { route, status: response.status() };
+        await page.waitForTimeout(Number(flags['settle-ms'] || 300));
+        return { route, ...await page.evaluate(collectPage) };
+      } finally {
+        await page.close();
       }
-    }
-    await context.close();
+    });
   });
+
+  const linkSources = new Map();
+  for (const { route, links } of pages) {
+    for (const href of links ?? []) {
+      let target;
+      try { target = new URL(href, `${base}${route}`); } catch { continue; }
+      if (target.origin !== origin) continue;
+      const key = `${target.pathname}${target.search}`;
+      linkSources.set(key, [...(linkSources.get(key) ?? []), route]);
+    }
+  }
 
   const imageProblems = new Map();
   if (flags['skip-images'] !== true) {
@@ -108,8 +116,7 @@ export async function runSeo(flags = {}) {
 
   if (flags['skip-links'] !== true) {
     const targets = [...linkSources.entries()].slice(0, Number(flags['max-links'] || 300));
-    const checked = [];
-    for (const [target, from] of targets) {
+    const checkLink = async ([target, from]) => {
       let status = 0;
       let location;
       try {
@@ -118,9 +125,21 @@ export async function runSeo(flags = {}) {
         location = response.headers.get('location') ?? undefined;
         if (status === 405 || status === 501) { const get = await fetch(`${origin}${target}`, { redirect: 'manual', signal: AbortSignal.timeout(15_000) }); status = get.status; location = get.headers.get('location') ?? location; }
       } catch { status = 0; }
-      checked.push({ target, status, location, from: [...new Set(from)] });
-    }
-    issues.push(...analyzeLinks(checked));
+      return { target, status, location, from: [...new Set(from)] };
+    };
+    // Links under one section (/software/app/...) go one after another: the first fills the site's cache for the rest, so
+    // download routes that look something up do not all look it up at once.
+    const sections = Map.groupBy(targets, ([target]) => target.split('?')[0].split('/').slice(0, 3).join('/'));
+    const checkedSections = await mapPool([...sections.values()], concurrency, async (group) => {
+      const results = [];
+      for (const entry of group) results.push(await checkLink(entry));
+      return results;
+    });
+    const checked = checkedSections.flat();
+    // A preview may redirect to its own production host; that is still this site, not an external download.
+    const siteHosts = [origin, ...(flags['canonical-host'] ? [`https://${flags['canonical-host']}`] : []), ...pages.map((entry) => entry.canonical)]
+      .flatMap((url) => { try { return [new URL(url).host]; } catch { return []; } });
+    issues.push(...analyzeLinks(checked, { siteHosts }));
   }
 
   process.stdout.write(renderIssues(issues, { total: pages.length }));

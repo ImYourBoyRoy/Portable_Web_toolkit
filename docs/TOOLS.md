@@ -13,7 +13,7 @@ Rules that apply everywhere: read the site profile first; mutations are dry-run 
 - on-page SEO, titles, meta descriptions, canonical, broken links -> **preview-check** (seo --sitemap)
 - sitemap, robots.txt, llms.txt, JSON-LD, markdown twins, agent readiness -> **discovery-doctor**
 - performance, Lighthouse, Core Web Vitals, PageSpeed -> **pagespeed-diagnostics** (preview-check lighthouse for local previews)
-- horizontal overflow, responsive layout, reduced motion -> **preview-check** (layout, motion)
+- horizontal overflow, responsive layout, buttons overlap or cut off on phone, reduced motion -> **preview-check** (layout, motion)
 - upgrade dependencies, Astro major, typescript held back, versions -> **package-updater** (run --apply verifies and rolls back; doctor lints starters)
 - convert npm to pnpm, package manager migration -> **package-updater** (migrate)
 - deploy, DNS, cache purge, zone hardening, Cloudflare account -> **cf-agent** (dry-run first; context shows which account)
@@ -60,7 +60,7 @@ Rules that apply everywhere: read the site profile first; mutations are dry-run 
 
 - **wcag-auditor** [run, init, report, doctor, validate-config, list-rules]: Accessibility evidence gate: site-profile wrapper around WCAGate
   `wcag-auditor init --site-profile ../site-profiles/example-workers.json`
-- **preview-check** [lighthouse, layout, contrast, seo, motion]: Pre-deploy checks (Lighthouse, responsive overflow, motion policy) against a local preview or any URL
+- **preview-check** [lighthouse, layout, contrast, seo, motion]: Pre-deploy checks (Lighthouse, responsive layout, contrast, SEO, motion policy) against a local preview or any URL
   `preview-check lighthouse --url http://127.0.0.1:8791 --routes /,/about/ --min 100`
 - **site-snapshots** [capture, check]: Capture and verify up-to-date screenshots of live pages for portfolio and showcase sections
   `site-snapshots capture --project-root . --apply`

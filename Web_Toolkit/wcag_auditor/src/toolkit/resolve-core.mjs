@@ -5,7 +5,10 @@
  * The engine is `@imyourboyroy/wcagate` from GitHub, installed under
  * `Web_Toolkit/node_modules`. This module never walks `AI/` sibling trees.
  *
- * Missing engine: `pnpm install` (npm when pnpm is absent) in `Web_Toolkit/` (auto-ensure unless skipped).
+ * `WCAGATE_ROOT=<package folder>` is an explicit opt-in for testing the wrapper against an unpublished engine. It must be a
+ * copy, not the AI/ working checkout, and it is announced on every run; site audits use the published engine.
+ *
+ * Missing engine: lockless `pnpm install --config.lockfile=false` in `Web_Toolkit/` (auto-ensure unless skipped).
  */
 
 import fs from 'node:fs';
@@ -50,7 +53,7 @@ function assertNotForbidden(root) {
           'WCAGate engine resolution refused a workstation AI/ checkout.',
           `Rejected path: ${root}`,
           'Install github:imyourboyroy/WCAGate into Web_Toolkit/node_modules instead.',
-          'Run: cd Web_Toolkit && pnpm install (or npm install)'
+          'Run: cd Web_Toolkit && pnpm install --config.lockfile=false (or npm install --package-lock=false)'
         ].join('\n')
       );
     }
@@ -62,7 +65,7 @@ function missingEngineError(detail = '') {
     [
       'WCAGate engine is missing from the linked Web_Toolkit.',
       'This folder is a site-profile wrapper only. The engine is @imyourboyroy/wcagate.',
-      'Install: cd Web_Toolkit && pnpm install (or npm install)',
+      'Install: cd Web_Toolkit && pnpm install --config.lockfile=false (or npm install --package-lock=false)',
       'That fetches the latest WCAGate release tag (semver range, never a pinned version).',
       'Do not git clone into AI/wcag-auditor and point the toolkit at it.',
       'Do not git submodule this folder.',
@@ -97,6 +100,8 @@ function gitSpecFromEnv() {
   return `${WCAGATE_REPOSITORY_SPEC}#${ref}`;
 }
 
+let explicitRootAnnounced = false;
+
 function resolveExplicitRoot() {
   const raw = String(process.env.WCAGATE_ROOT || '').trim();
   if (!raw) return null;
@@ -104,6 +109,10 @@ function resolveExplicitRoot() {
   assertNotForbidden(root);
   if (!engineLooksValid(root)) {
     throw missingEngineError(`WCAGATE_ROOT is set but is not a valid ${ENGINE_PACKAGE} package: ${root}`);
+  }
+  if (!explicitRootAnnounced) {
+    explicitRootAnnounced = true;
+    console.error(`[wcag-auditor] WCAGATE_ROOT is set: using ${root} instead of the published engine (pre-release testing only)`);
   }
   return root;
 }

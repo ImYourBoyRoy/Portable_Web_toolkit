@@ -25,6 +25,7 @@ does not override client safety or release policy.
 - Live MCP discovery is read-only: probe modern `2026-07-28` `server/discover`/list methods with legacy fallback; never call tools or attach credentials. Local SSR/MCP routes are runtime-only evidence and require a live check.
 - `security.txt` is required for production by default; development, preview, and staging policies may omit it because the generator intentionally returns 404 on non-indexable hosts.
 - `site-readiness run` before material work when current evidence is absent or stale
+- Toolkit Node installs are lockless by project configuration. Keep dependency ranges in `package.json`; run `pnpm install --config.lockfile=false` from `Web_Toolkit/` and do not add package-manager lockfiles.
 - Automatic freshness runs at most once per 24 hours. It may fast-forward only a clean public `main` checkout; it never overwrites dirty, feature, exported, or unmanaged state. WCAGate refresh follows the latest published release tag (semver range, never a pinned version).
 
 ## Site deploy gate

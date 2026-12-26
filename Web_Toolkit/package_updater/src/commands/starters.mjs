@@ -15,7 +15,7 @@ import path from 'node:path';
 import { validRange } from '../../../shared/lib/semver-lite.mjs';
 import { loadPolicy } from '../lib/policy.mjs';
 import { isRegistrySpec } from '../lib/resolve.mjs';
-import { planUpdates, renderPlan } from './update.mjs';
+import { allowedMajors, planUpdates, renderPlan } from './update.mjs';
 
 export function findStarterManifests(portableRoot) {
   const found = [];
@@ -75,7 +75,7 @@ export async function runStarters(command, flags = {}, hooks = {}) {
     for (const problem of lint) log(`lint    ${problem}\n`);
     problems += lint.length;
     if (offline) continue;
-    const plan = await planUpdates(pkg, policy, { fetchPackumentsFn: hooks.fetchPackumentsFn, projectRoot: portableRoot });
+    const plan = await planUpdates(pkg, policy, { fetchPackumentsFn: hooks.fetchPackumentsFn, projectRoot: portableRoot, allowMajors: allowedMajors(flags) });
     if (plan.failed.length > 0) {
       failures += plan.failed.length;
       log(renderPlan(plan, `${label}`));

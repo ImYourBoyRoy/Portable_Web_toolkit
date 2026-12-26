@@ -74,6 +74,21 @@ test('links: broken and redirecting targets are reported with the pages that lin
   assert.equal(renderIssues([], { total: 2 }), 'seo: 2 pages | 0 error causes, 0 warning causes\nno issues\n');
 });
 
+test('redirects that leave the site share one info line; same-site redirects stay warnings', () => {
+  const issues = analyzeLinks([
+    { target: '/software/a/download/win/', status: 302, location: 'https://github.com/o/a/x.exe', from: ['/software/a/'] },
+    { target: '/software/a/download/mac/', status: 302, location: 'https://github.com/o/a/x.dmg', from: ['/software/a/'] },
+    { target: '/software/b/download/win/', status: 302, location: 'https://cdn.example.net/b.exe', from: ['/software/b/'] },
+    { target: '/old/', status: 301, location: '/new/', from: ['/'] },
+    { target: '/about', status: 308, location: 'https://example.com/about/', from: ['/'] }
+  ], { siteHosts: ['127.0.0.1:8791', 'example.com'] });
+  assert.deepEqual(issues.map((issue) => [issue.id, issue.severity, issue.pages.length]), [['link-redirect', 'warn', 1], ['link-redirect', 'warn', 1], ['link-external-redirect', 'info', 2]]);
+  const text = renderIssues(issues, { total: 3 });
+  assert.match(text, /0 error causes, 2 warning causes/);
+  assert.match(text, /INFO link-external-redirect: 3 internal links redirect to another site \(cdn\.example\.net, github\.com\)/);
+  assert.match(renderIssues(issues.slice(2), { total: 3 }), /no issues\n$/);
+});
+
 test('sitemap routes keep the production host pages, follow one index level, and map onto the preview origin', async () => {
   assert.deepEqual(extractLocs('<loc> https://a.test/x </loc><loc><![CDATA[https://a.test/y?q=1&amp;z=2]]></loc>'), ['https://a.test/x', 'https://a.test/y?q=1&z=2']);
   const origin = 'http://127.0.0.1:4321';

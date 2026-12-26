@@ -6,8 +6,11 @@
  * Flow (dry-run unless --apply):
  *   1. Astro projects: official `@astrojs/upgrade` through the project's package manager (pnpm by default).
  *   2. Peer-aware resolution (lib/resolve.mjs): newest compatible set; anything held back is printed with its reason,
- *      and lifts itself on the first run after a release that allows the new major. No version table is maintained by
+ *      and is offered as a major upgrade once a release allows it. No version table is maintained by
  *      hand and nothing is pinned exactly.
+ *      A new major that peers would allow is still held until `--allow-major [names]` opts in; it is listed apart from
+ *      the routine updates because it carries a migration. While an Astro package has such a major pending, the official
+ *      upgrader is skipped (it would take the major) and the resolver handles the minors.
  *   3. --apply: write ranges, install, then verify (`check` and `build` scripts when present). A failed install or
  *      verification restores package.json and the lockfile, re-installs, and exits 1, so a bad major never lands silently.
  *
@@ -58,6 +61,9 @@ export function explainHold(name, choice, packuments) {
   if (blocker?.kind === 'age') {
     detail.liftsWhen = `automatically once ${name}@${blocker.newest} is old enough${blocker.until ? ` (published ${blocker.until})` : ''}; the next run picks it up`;
     detail.options.push({ id: 'wait', recommended: true, text: `Stay on ${choice.chosen}. pnpm 12 (minimumReleaseAge) refuses releases younger than the window, so a range needing ${blocker.newest} would fail installs today.` }, { id: 'bypass-age', text: `Only for an urgent security fix: allow it for this package in pnpm-workspace.yaml (minimumReleaseAgeExclude) or set policy minimumReleaseAgeHours lower, with the user's approval.` });
+  } else if (blocker?.kind === 'major') {
+    detail.liftsWhen = `when you opt in: --allow-major ${name}`;
+    detail.options.push({ id: 'stay', recommended: true, text: `Stay on ${name} ${choice.chosen} and take only compatible updates.` }, { id: 'allow-major', text: `Read the ${name} ${majorOf(choice.latest)}.x migration notes, plan any config or script changes with the user, then re-run with --allow-major ${name}.` });
   } else if (blocker?.kind === 'hold') {
     detail.liftsWhen = 'when the policy hold is removed (policy.json / toolchain.policy.json)';
     detail.options.push({ id: 'keep-hold', recommended: true, text: `Keep ${name} on ${choice.chosen}: ${blocker.reason ?? 'documented policy hold'}.` }, { id: 'remove-hold', text: 'Remove the hold from the policy file if the reason no longer applies, then re-run.' });
@@ -69,15 +75,23 @@ export function explainHold(name, choice, packuments) {
       ? `now: ${blocker.ownerName}@${detail.blockerLatest.version} already allows ${name} ${choice.latest}; ${blocker.owner} is older than the newest release, so upgrade it`
       : `when ${blocker.ownerName ?? 'the blocker'} publishes a release whose peer range allows ${name} ${majorOf(choice.latest)}.x${detail.blockerLatest ? ` (its newest, ${detail.blockerLatest.version}, declares ${name} ${detail.blockerLatest.declares ?? 'no range'})` : ''}`;
     detail.options.push(
-      { id: 'wait', recommended: true, text: `Stay on ${name} ${choice.chosen}; it lifts itself on the first run after the blocker allows ${majorOf(choice.latest)}.x.` },
+      { id: 'wait', recommended: true, text: `Stay on ${name} ${choice.chosen}; once the blocker allows ${majorOf(choice.latest)}.x, the next run offers it as a major upgrade.` },
       { id: 'accept-risk', text: `Use ${name} ${choice.latest} anyway: add { "package": "${name}", "owner": "${blocker.ownerName}", "reason": "..." } to toolchain.policy.json acceptPeerConflicts. ${blocker.ownerName} does not claim to support it, so expect type or build failures; only with the user's approval, and re-check later.` }
     );
   }
   return detail;
 }
 
+/** `--allow-major` (every package) or `--allow-major a,b`: which packages may move to a new major. */
+export function allowedMajors(flags = {}) {
+  const value = flags['allow-major'];
+  if (value === undefined || value === false || value === 'false') return [];
+  if (value === true || value === 'true' || value === 'all') return true;
+  return String(value).split(',').map((name) => name.trim()).filter(Boolean);
+}
+
 /** Pure planning step shared by `run`, `check`, and `refresh-starters`. */
-export async function planUpdates(pkg, policy, { fetchPackumentsFn, projectRoot } = {}) {
+export async function planUpdates(pkg, policy, { fetchPackumentsFn, projectRoot, allowMajors = [] } = {}) {
   const minimumAgeMs = releaseAgeMs(policy, projectRoot);
   const fetcher = fetchPackumentsFn ?? ((names) => fetchPackuments(names, { minimumAgeMs }));
   const merged = {};
@@ -89,13 +103,15 @@ export async function planUpdates(pkg, policy, { fetchPackumentsFn, projectRoot 
     }
   }
   const packuments = await fetcher(Object.keys(merged));
-  const result = resolveToolchain({ dependencies: merged, packuments, policy });
+  // A risk the user accepted in policy for a package is already a yes to its new major.
+  const approved = allowMajors === true || [...allowMajors, ...(policy.acceptPeerConflicts ?? []).map((entry) => entry.package)];
+  const result = resolveToolchain({ dependencies: merged, packuments, policy, holdMajors: true, allowMajors: approved });
   const changes = [];
   const holds = [];
   const current = [];
   for (const [name, choice] of Object.entries(result.choices)) {
     const next = formatRange(choice.current, choice);
-    if (choice.majorHeld || (choice.heldBack && choice.reason)) holds.push({ name, group: groupOf[name], from: choice.current, to: next, latest: choice.latest, reason: choice.reason, anchor: choice.anchor, changed: next !== choice.current });
+    if (choice.majorHeld || (choice.heldBack && choice.reason)) holds.push({ name, group: groupOf[name], from: choice.current, to: next, latest: choice.latest, reason: choice.reason, anchor: choice.anchor, changed: next !== choice.current, major: choice.blocker?.kind === 'major' });
     else if (next !== choice.current) changes.push({ name, group: groupOf[name], from: choice.current, to: next });
     else current.push(name);
   }
@@ -106,12 +122,13 @@ export async function planUpdates(pkg, policy, { fetchPackumentsFn, projectRoot 
 export function renderPlan(plan, header) {
   const lines = [header];
   for (const change of plan.changes) lines.push(`update  ${change.name} ${change.from} -> ${change.to}`);
-  for (const hold of plan.holds) {
+  // Pending majors go last, under their own word, so they never read like one more routine update.
+  for (const hold of [...plan.holds.filter((entry) => !entry.major), ...plan.holds.filter((entry) => entry.major)]) {
     const move = hold.changed ? `${hold.from} -> ${hold.to}` : `${hold.from} (stays)`;
-    lines.push(`hold    ${hold.name} ${move} | latest ${hold.latest} | ${hold.reason}`);
+    lines.push(`${hold.major ? 'major  ' : 'hold   '} ${hold.name} ${move} | latest ${hold.latest} | ${hold.reason}`);
     if (hold.liftsWhen) lines.push(`        lifts: ${hold.liftsWhen}`);
     const options = hold.options.map((option) => `${option.id}${option.recommended ? ' (recommended)' : ''}`).join(', ');
-    if (options) lines.push(`        options: ${options}${hold.anchor ? ` | upgrade guide: https://docs.astro.build/en/guides/upgrade-to/v${majorOf(hold.latest)}/` : ''}`);
+    if (options) lines.push(`        options: ${options}${hold.name === 'astro' ? ` | upgrade guide: https://docs.astro.build/en/guides/upgrade-to/v${majorOf(hold.latest)}/` : ''}`);
   }
   for (const entry of plan.accepted ?? []) lines.push(`accepted risk: ${entry.package} newer than ${entry.owner} supports (${entry.range}): ${entry.reason}`);
   if (plan.current.length > 0) lines.push(`current ${plan.current.length} package${plan.current.length === 1 ? '' : 's'}`);
@@ -172,8 +189,18 @@ export async function runPackageUpdate(flags = {}, hooks = {}) {
   }
 
   const saved = apply ? snapshot(projectRoot) : [];
+  const allowMajors = allowedMajors(flags);
+  const planOptions = { fetchPackumentsFn: hooks.fetchPackumentsFn, projectRoot, allowMajors };
 
+  let pendingAstroMajors = [];
   if (astroProject && !skipAstroUpgrade) {
+    const preview = await planUpdates(pkg, policy, planOptions);
+    pendingAstroMajors = preview.holds.filter((hold) => hold.major && (hold.name === 'astro' || hold.name.startsWith('@astrojs/'))).map((hold) => hold.name);
+  }
+
+  if (pendingAstroMajors.length > 0) {
+    log(`[package-updater] skipping @astrojs/upgrade: it would also take a new major of ${pendingAstroMajors.join(', ')}. Compatible updates continue below; opt in with --allow-major ${pendingAstroMajors.join(',')}.\n`);
+  } else if (astroProject && !skipAstroUpgrade) {
     log(`[package-updater] Astro project: official @astrojs/upgrade (${apply ? 'apply' : 'dry-run'}) via ${pm.name}\n`);
     const result = await runAstroUpgradeFn({ projectRoot, apply, tag: astroTag, packageManager: pm.name });
     if (result.code !== 0) {
@@ -191,7 +218,7 @@ export async function runPackageUpdate(flags = {}, hooks = {}) {
     log('[package-updater] skipping @astrojs/upgrade (--skip-astro-upgrade).\n');
   }
 
-  const plan = await planUpdates(pkg, policy, { fetchPackumentsFn: hooks.fetchPackumentsFn, projectRoot });
+  const plan = await planUpdates(pkg, policy, planOptions);
   log(renderPlan(plan, `[package-updater] ${projectRoot} | ${pm.name} (${pm.source}) | ${apply ? 'apply' : 'dry-run'}`));
   if (jsonMode) {
     const strip = ({ result, groupOf, ...rest }) => rest;

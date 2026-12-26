@@ -49,8 +49,9 @@ jobs:
       - name: Validate repository
         run: pnpm run validate
 
-      - name: Verify Vectorize Pipeline dependency lock
+      - name: Verify Vectorize Pipeline dependencies
+        # The toolkit keeps no lockfiles; `audit` needs one, so CI writes a temporary one here.
         run: |
-          pnpm install --frozen-lockfile --ignore-scripts --dir Web_Toolkit/vectorize_pipeline
+          pnpm install --config.lockfile=true --no-frozen-lockfile --ignore-scripts --dir Web_Toolkit/vectorize_pipeline
           pnpm --dir Web_Toolkit/vectorize_pipeline audit --audit-level high
           node Web_Toolkit/vectorize_pipeline/bin/vectorize-pipeline.mjs --help >/dev/null

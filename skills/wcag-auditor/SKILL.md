@@ -44,7 +44,17 @@ node ./Web_Toolkit/wcag_auditor/bin/wcag-auditor.mjs run --site-profile ./<site>
 node ./Web_Toolkit/wcag_auditor/bin/wcag-auditor.mjs run --site-profile ./<site>.site-profile.json --base-url http://127.0.0.1:4321 --baseline
 ```
 
-Use `--sitemap=<url|file>` to name a sitemap. Persist these in the profile under `diagnostics.wcagAuditor` (`sitemap`, `sitemapUrl`, `maxRoutes`, `matrix`, `baseline`, `unresolvedEvidence`). The baseline file (`wcag-audit/baseline.json`) belongs in version control; execution errors can never be baselined.
+### Interactive pages (WCAGate 2.5+)
+
+A route is audited as first painted, so tools, menus and dialogs need states. Add them to the profile as `diagnostics.wcagAuditor.states`, or pass `--states <file>`:
+
+```json
+[{ "name": "menu open", "path": "/", "steps": [{ "action": "click", "selector": "#mobileMenuBtn" }] }]
+```
+
+Actions: `click`, `fill`, `press`, `check`, `uncheck`, `selectOption`, `openDetails`, `waitFor`, `expectVisible`, `waitForURL`, `waitForTimeout`, `setViewport` (fields in `Web_Toolkit/wcag_auditor/README.md`). `--concurrency <n>` sets how many scenarios run at once. If the engine is too old the run stops with exit 2: update the engine, do not drop the states. `--skip-states` is for a deliberate routes-only run; say so in the report.
+
+Use `--sitemap=<url|file>` to name a sitemap. Persist these in the profile under `diagnostics.wcagAuditor` (`sitemap`, `sitemapUrl`, `maxRoutes`, `matrix`, `states`, `concurrency`, `baseline`, `unresolvedEvidence`). The baseline file (`wcag-audit/baseline.json`) belongs in version control; execution errors can never be baselined.
 
 Confirm: `node ./Web_Toolkit/wcag_auditor/bin/wcag-auditor.mjs core-path` ends with `node_modules/@imyourboyroy/wcagate`.
 

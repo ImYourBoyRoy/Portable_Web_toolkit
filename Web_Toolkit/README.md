@@ -8,6 +8,8 @@ This toolkit is **highly portable**, **spec-driven**, and **AI-Ready**. It is de
 
 **Node pin:** exact runtime pin is the **repository root** [`.node-version`](../.node-version) only. Do not place a second `.node-version` under `Web_Toolkit/`. Module `engines.node` floors stay `>=26`.
 
+**Dependencies:** toolkit Node modules use semver ranges and do not retain `pnpm-lock.yaml` or `package-lock.json`. Install or refresh the WCAGate engine with `pnpm install --config.lockfile=false` from this directory; `.npmrc` disables npm lockfile generation for the npm fallback.
+
 ## Automatic freshness
 
 Toolkit commands perform a throttled freshness check once per 24 hours by
@@ -75,7 +77,7 @@ Automate high-fidelity branding and asset generation.
 - **[Image Pipeline](./image_pipeline/README.md)**: Astro Image posture audit + gap-fill WebP/AVIF for leftover `public/` rasters (not the primary content-photo path).
 - **[Vectorize Pipeline](./vectorize_pipeline/README.md)**: Creates clean SVG wordmarks from licensed fonts or traces authorized raster artwork with VTracer.
 - **[Stylesheet Check](./stylesheet_check/README.md)**: Segregated CSS size/duplication/token hygiene + Astro `tokens.css` / `global.css` / Layout ownership checks.
-- **[Preview Check](./preview_check/README.md)**: Pre-deploy Lighthouse, responsive-overflow and motion-policy checks against a local preview or any URL.
+- **[Preview Check](./preview_check/README.md)**: Pre-deploy Lighthouse, responsive layout (overflow, cut-off and overlapping controls), contrast, SEO and motion-policy checks against a local preview or any URL.
 - **[Site Snapshots](./site_snapshots/README.md)**: Capture and verify up-to-date screenshots of live pages (client work, products) for portfolio sections; reports stale or drifted images.
 - **[Cinematic templates](./templates/cinematic/README.md)**: Copy-ready scroll-driven motion, page-system CSS and an optional WebGL hero that stays PageSpeed-safe.
 

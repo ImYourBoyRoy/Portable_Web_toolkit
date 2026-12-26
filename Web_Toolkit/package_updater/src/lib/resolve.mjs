@@ -3,7 +3,11 @@
  * Peer-aware toolchain resolution. No version is pinned and no "cap table" is maintained by hand: for the direct
  * dependencies of a project, pick the newest set in which every package's peerDependencies/dependencies ranges are
  * satisfied by the others. A package that must stay behind (typescript < 7 because @astrojs/check peers
- * ^5 || ^6) is held with the reason, and lifts itself on the first run after a release that allows the new major.
+ * ^5 || ^6) is held with the reason until a release allows the new major.
+ *
+ * Major upgrades: with `holdMajors`, a package whose current range does not already admit the newer major stays on its
+ * current one, reported as a hold of kind "major", until `allowMajors` names it (or is true). Majors carry migrations
+ * (a new config format, another output folder), so they are a decision, not part of a routine refresh.
  *
  * Anchors (astro) are solved around: if an integration has no release that supports the newest anchor major, the
  * anchor holds back to the newest version everything supports, and the report names the laggard.
@@ -29,8 +33,35 @@ function sortedVersions(packument) {
  * @param {Record<string, string>} input.dependencies name -> current range (dependencies + devDependencies merged)
  * @param {Record<string, { versions: Map<string, object>, latest?: string, error?: string }>} input.packuments
  * @param {{ anchors?: string[], holds?: Record<string, { range: string, reason?: string }>, ignore?: string[] }} [input.policy]
+ * @param {boolean} [input.holdMajors] keep packages on their current major unless allowMajors covers them
+ * @param {true | string[]} [input.allowMajors] packages that may take a new major (true: all)
  */
-export function resolveToolchain({ dependencies, packuments, policy = {} }) {
+export function resolveToolchain({ dependencies, packuments, policy = {}, holdMajors = false, allowMajors = [] }) {
+  if (!holdMajors || allowMajors === true) return solveToolchain({ dependencies, packuments, policy });
+  // Capping one package can move its partners, so repeat until no unapproved major is left.
+  const caps = new Map();
+  let outcome = solveToolchain({ dependencies, packuments, policy });
+  for (;;) {
+    const jumps = Object.entries(outcome.choices).filter(([name, choice]) => !caps.has(name) && !allowMajors.includes(name) && isMajorJump(choice));
+    if (jumps.length === 0) break;
+    for (const [name, choice] of jumps) caps.set(name, currentMajor(choice.current));
+    outcome = solveToolchain({ dependencies, packuments, policy, caps });
+  }
+  return outcome;
+}
+
+/** The major a range starts from: ^14.4.9 -> 14. */
+function currentMajor(range) {
+  const match = /\d+/.exec(String(range));
+  return match ? Number(match[0]) : 0;
+}
+
+/** A newer major the current range does not already admit (>=14 admits 15, so that is not a jump). */
+function isMajorJump(choice) {
+  return majorOf(choice.chosen) > currentMajor(choice.current) && !satisfies(choice.chosen, choice.current);
+}
+
+function solveToolchain({ dependencies, packuments, policy, caps = new Map() }) {
   const ignore = new Set(policy.ignore ?? []);
   const holds = policy.holds ?? {};
   // A documented, user-accepted risk: ignore what `owner` says about `package` (policy.acceptPeerConflicts, reason required).
@@ -43,7 +74,11 @@ export function resolveToolchain({ dependencies, packuments, policy = {} }) {
   const failed = names.filter((name) => !usable.includes(name)).map((name) => ({ name, error: packuments[name]?.error ?? 'no stable versions' }));
   const anchors = (policy.anchors ?? []).filter((name) => usable.includes(name));
 
-  const candidates = Object.fromEntries(usable.map((name) => [name, sortedVersions(packuments[name])]));
+  const candidates = Object.fromEntries(usable.map((name) => [name, sortedVersions(packuments[name]).filter((version) => !caps.has(name) || majorOf(version) <= caps.get(name))]));
+  for (const name of usable.filter((candidate) => candidates[candidate].length === 0)) {
+    failed.push({ name, error: `no usable release on the current major ${caps.get(name)}` });
+    usable.splice(usable.indexOf(name), 1);
+  }
   const latest = Object.fromEntries(usable.map((name) => [name, candidates[name][0]]));
   // Newest release overall (including ones still inside the release-age window), for honest reporting.
   const overallNewest = Object.fromEntries(usable.map((name) => {
@@ -114,13 +149,16 @@ export function resolveToolchain({ dependencies, packuments, policy = {} }) {
   for (const name of usable) {
     const chosen = outcome.chosen[name];
     const newest = overallNewest[name];
-    const ageHeld = compare(chosen, latest[name]) === 0 && compare(latest[name], newest) < 0;
+    const majorCapped = caps.has(name) && majorOf(newest) > caps.get(name) && !outcome.reasons[name];
+    const ageHeld = !majorCapped && compare(chosen, latest[name]) === 0 && compare(latest[name], newest) < 0;
     const newerMeta = packuments[name].versions.get(newest);
     const reason = outcome.reasons[name];
     const heldBack = compare(chosen, newest) < 0;
     const majorHeld = majorOf(chosen) < majorOf(newest);
     let why = null;
-    if (ageHeld && !reason) {
+    if (majorCapped) {
+      why = `major upgrade ${caps.get(name)}.x -> ${majorOf(newest)}.x needs a decision; read its migration notes, then pass --allow-major ${name}`;
+    } else if (ageHeld && !reason) {
       why = `${name}@${newest} was published ${newerMeta?.publishedAt ?? 'recently'}, inside the release-age window (policy minimumReleaseAgeHours); staying on ${chosen}`;
     } else if (anchors.includes(name) && heldBack) {
       why = anchorNote
@@ -129,7 +167,9 @@ export function resolveToolchain({ dependencies, packuments, policy = {} }) {
     } else if (reason) {
       why = `${reason.owner} ${reason.kind === 'peerDependencies' ? 'peers' : reason.kind === 'hold' ? `holds (${reason.reason ?? 'policy'})` : 'depends on'} ${name} ${reason.range}`;
     }
-    const blocker = ageHeld && !reason
+    const blocker = majorCapped
+      ? { owner: 'major upgrade', ownerName: null, kind: 'major', range: `${caps.get(name)}.x` }
+      : ageHeld && !reason
       ? { owner: 'release-age window', ownerName: null, kind: 'age', range: null, until: newerMeta?.publishedAt ?? null, newest }
       : anchors.includes(name) && heldBack && anchorNote
       ? { owner: anchorNote.constraint.owner, ownerName: ownerName(anchorNote.constraint.owner), range: anchorNote.constraint.range, kind: anchorNote.constraint.kind, target: anchorNote.target }

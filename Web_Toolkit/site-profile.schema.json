@@ -478,6 +478,61 @@
               },
               "additionalProperties": false
             },
+            "states": {
+              "type": "array",
+              "description": "Page states to audit after interaction, in addition to the routes (WCAGate 2.5+; an older engine is refused). Without them an interactive tool is only audited as first painted.",
+              "items": {
+                "type": "object",
+                "required": ["name", "path", "steps"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Unique label shown in findings, e.g. \"menu open\"."
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Route to load before the steps run."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "description": "Actions run in order before the audit.",
+                    "items": {
+                      "type": "object",
+                      "required": ["action"],
+                      "properties": {
+                        "action": {
+                          "enum": ["click", "fill", "press", "check", "uncheck", "selectOption", "openDetails", "waitFor", "expectVisible", "waitForURL", "waitForTimeout", "setViewport"]
+                        },
+                        "selector": {
+                          "type": "string",
+                          "description": "Playwright selector. Required except for waitForURL, waitForTimeout and setViewport; openDetails without one opens every <details>."
+                        },
+                        "value": {
+                          "description": "Text for fill, option for selectOption."
+                        },
+                        "key": { "type": "string", "description": "Key for press, e.g. \"Enter\"." },
+                        "state": { "enum": ["attached", "detached", "visible", "hidden"], "description": "For waitFor." },
+                        "url": { "type": "string", "description": "For waitForURL." },
+                        "milliseconds": { "type": "integer", "minimum": 1, "description": "For waitForTimeout." },
+                        "width": { "type": "integer", "minimum": 1, "description": "For setViewport." },
+                        "height": { "type": "integer", "minimum": 1, "description": "For setViewport." },
+                        "options": { "type": "object", "description": "Extra Playwright options for the action, e.g. { \"timeout\": 5000 }." }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": true
+              }
+            },
+            "concurrency": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Scenarios audited at once (WCAGate 2.5+)."
+            },
             "baseline": {
               "type": "string",
               "description": "Baseline file (relative to project root): known findings stop blocking, only new ones do."

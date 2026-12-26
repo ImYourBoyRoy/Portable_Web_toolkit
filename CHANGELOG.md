@@ -5,6 +5,34 @@ Version tags match root `VERSION` and `Web_Toolkit/package.json`.
 
 ## [Unreleased]
 
+### Added (page states, control layout checks, concurrency)
+
+- **`wcag-auditor` audits interactive pages after interaction**: `diagnostics.wcagAuditor.states` (`[{ name, path, steps: [{ action, selector, value... }] }]`) or `--states <file>`, plus `--concurrency <n>` / `diagnostics.wcagAuditor.concurrency`. Both need WCAGate 2.5; an older engine is refused with exit 2 instead of skipping them. `--routes` keeps only the states of those pages, and `--skip-states` leaves them out and says so.
+- **`preview-check layout` reports controls cut off by an overflow-hidden container and controls that overlap each other**, which a document-width check cannot see. Scrollers, carousels, marquees, closed menus, screen-reader-only elements, composed controls and separate layers are not reported.
+- `preview-check layout` and `contrast`: `--open-details` and a repeatable `--click <selector>`; a selector that matched on no route is reported. `layout` also accepts `--width 390`.
+- `preview-check layout`, `contrast`, `motion` and `seo` check 4 pages at once (`--concurrency <1-16>`) with the same report order. Lighthouse stays serial.
+- `package-updater --allow-major [csv]` for `run` and `refresh-starters`.
+
+### Changed
+
+- **`package-updater` holds new majors** that peers would allow and lists them last as `major`, instead of proposing them beside patch updates. `@astrojs/upgrade` is skipped while an `astro` or `@astrojs/*` major is pending, because it would take it.
+- `preview-check seo`: internal links that redirect to another site share one `INFO` line instead of one warning each. Same-site redirects, including a preview that redirects to its production host, stay warnings.
+- `preview-check motion` ignores canvases that are not rendered, such as a tool preview still marked `hidden`.
+- `WCAGATE_ROOT` announces itself on stderr and is documented as a pre-release testing aid (a copy, never `AI/wcag-auditor`).
+- Site starters: Astro 7.5.3, `@astrojs/cloudflare` 14.4.11 (15 needs the cf CLI migration), Vite 8.4.6, Wrangler 4.177.0, Playwright 1.66.1, `@types/node` 26.6.12, Workers Types 5.20261217.1.
+
+### Security
+
+- Site starters override `css-select` 7, `css-what` 8.1 and `domutils` 4.1.2 under svgo 4, clearing the advisories `npm audit` reports for a fresh Astro site.
+
+### Fixed (CI without lockfiles)
+
+- The Vectorize Pipeline CI step no longer needs a committed `pnpm-lock.yaml`. The toolkit sets `lockfile: false`, so CI writes a temporary lockfile for `pnpm audit`.
+
+### Fixed (stylesheet custom-property checks)
+
+- `stylesheet-check` now ignores CSS comments and treats only global `:root`, `html`, and `body` custom properties as design tokens. Component-scoped variables used for per-element colors, timing, or progress and synced `src/kit/` styles stay valid and no longer trigger token-placement or duplicate-token errors.
+
 ### Added (social preview checks, opengraph.xyz parity)
 
 - **Search-snippet and social-card limits** in `preview-check seo` and `site-quality-smoke`, from one shared module (`shared/lib/social-meta-rules.mjs`): `og:description` 50-125 characters (previews show about 125, less on mobile), meta description 70-160 (Google cuts near 150-160), title 30-60, `og:title` 60, `twitter:title` 70, `twitter:description` 200, `og:site_name`, `twitter:card` type, and the og:image file (over 1 MB warns, over 5 MB errors, 1200x630 or a 1.91:1 ratio, read from the file header by the new dependency-free `shared/lib/image-info.mjs` for PNG, JPEG, GIF and WebP). An unquoted `og:image` attribute, which WhatsApp ignores, is an error. Lengths count characters, not UTF-16 units. Found because a site with a 189-character description passed every earlier check; it now reports both the meta description and the `og:description`. `preview-check seo --skip-images` skips the og:image fetch. The earlier title (15-65) and description (50-160) bounds became 30-60 and 70-160 to match.

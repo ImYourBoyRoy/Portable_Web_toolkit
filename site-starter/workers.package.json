@@ -38,22 +38,25 @@
   "dependencies": {
     "@astrojs/upgrade": "^0.8.1",
     "@astrojs/check": "^0.9.12",
-    "@astrojs/cloudflare": "^14.4.8",
-    "astro": "^7.4.12",
-    "playwright": "^1.65.1",
+    "@astrojs/cloudflare": "^14.4.11",
+    "astro": "^7.5.3",
+    "playwright": "^1.66.1",
     "typescript": "^6.0.3",
-    "vite": "^8.3.8",
+    "vite": "^8.4.6",
     "yaml": "^2.9.1",
     "yaml-language-server": "^2.0.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261115.1",
-    "@types/node": "^26.6.6",
-    "wrangler": "^4.162.0"
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
+    "wrangler": "^4.177.0"
   },
   "overrides": {
     "yaml": "$yaml",
-    "yaml-language-server": "$yaml-language-server"
+    "yaml-language-server": "$yaml-language-server",
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2"
   },
   "allowScripts": {
     "esbuild": true,

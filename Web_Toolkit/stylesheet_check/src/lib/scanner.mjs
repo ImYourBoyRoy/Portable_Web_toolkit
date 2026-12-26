@@ -44,6 +44,10 @@ function isTokenFile(relativePath) {
   return false;
 }
 
+function isManagedKitFile(relativePath) {
+  return relativePath.replace(/\\/g, '/').startsWith('src/kit/');
+}
+
 function countMeaningfulLines(text) {
   return String(text || '')
     .split(/\r?\n/)
@@ -113,15 +117,29 @@ function extractStyleBlocks(filePath) {
 
 function extractCustomPropertyDefinitions(content, filePath, lineOffset = 1) {
   const definitions = [];
-  for (const match of content.matchAll(CUSTOM_PROP_DEF_RE)) {
+  // Preserve line offsets while preventing comments from becoming fake declarations.
+  const source = String(content || '').replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\r\n]/g, ' '));
+  for (const match of source.matchAll(CUSTOM_PROP_DEF_RE)) {
+    const open = source.lastIndexOf('{', match.index);
+    const close = source.lastIndexOf('}', match.index);
+    const selector = open > close
+      ? source.slice(close + 1, open).split(/[;{}]/).at(-1).trim()
+      : '';
     definitions.push({
       name: match[1],
       value: String(match[2]).trim(),
       file: filePath,
+      selector,
       line: lineOffset + content.slice(0, match.index).split(/\r?\n/).length - 1
     });
   }
   return definitions;
+}
+
+function isGlobalTokenScope(definition) {
+  return String(definition.selector || '').split(',').some((selector) =>
+    /^(?::root|html|body)(?:$|[^a-z0-9_-])/i.test(selector.trim()),
+  );
 }
 
 function normalizeRuleBlock(block) {
@@ -334,6 +352,8 @@ export function scanStylesheets(rootPath, options = {}) {
 
       const defs = extractCustomPropertyDefinitions(block.content, relativePath, block.line);
       for (const def of defs) {
+        if (isManagedKitFile(relativePath)) continue;
+        if (!isTokenFile(relativePath) && !isGlobalTokenScope(def)) continue;
         if (!tokenDefinitions.has(def.name)) tokenDefinitions.set(def.name, []);
         tokenDefinitions.get(def.name).push(def);
         if (!isTokenFile(relativePath)) {
@@ -379,6 +399,8 @@ export function scanStylesheets(rootPath, options = {}) {
 
     const defs = extractCustomPropertyDefinitions(content, relativePath, 1);
     for (const def of defs) {
+      if (isManagedKitFile(relativePath)) continue;
+      if (!isTokenFile(relativePath) && !isGlobalTokenScope(def)) continue;
       if (!tokenDefinitions.has(def.name)) tokenDefinitions.set(def.name, []);
       tokenDefinitions.get(def.name).push(def);
       if (!isTokenFile(relativePath)) {

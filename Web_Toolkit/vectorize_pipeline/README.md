@@ -18,7 +18,7 @@ Auto-trace cannot invent smooth curves that were never in a ~250px-tall aliased 
 ## Requirements
 
 - Node 26+ (toolkit baseline)
-- **from-font:** `cd Web_Toolkit/vectorize_pipeline && npm install` (opentype.js)
+- **from-font:** `cd Web_Toolkit/vectorize_pipeline && pnpm install --config.lockfile=false` (opentype.js)
 - **vectorize:** [VTracer](https://github.com/visioncortex/vtracer) (`cargo install vtracer` or `VTRACER_PATH`) + Python 3 + Pillow + NumPy
 
 ## from-font

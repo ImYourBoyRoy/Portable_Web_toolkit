@@ -13,14 +13,16 @@
  * (`skip-*`, `no-*`, and the documented switches). A tool with an unusual switch
  * should pass it via `parseCliArgs(argv, { booleanFlags: ['my-switch'] })`.
  *
- * Output: `{ command: string[], flags: Record<string, string|true>, rest: string[] }`.
+ * A repeated flag keeps its last value. Names in `options.repeatableFlags` collect every value into an array instead.
+ *
+ * Output: `{ command: string[], flags: Record<string, string|true|Array<string|true>>, rest: string[] }`.
  */
 
 export const DEFAULT_BOOLEAN_FLAGS = Object.freeze(new Set([
   'aggressive', 'all', 'allow-contrast-failures', 'allow-loopback', 'allow-noindex', 'stale-only', 'apply', 'apply-safe-fixes', 'browser-lighthouse', 'browser-screenshots',
   'build', 'cloudflare', 'cleanup-dns', 'create-missing', 'current-color', 'debug', 'dry-run', 'force', 'from-profile', 'full-page',
   'headed', 'help', 'include-assets', 'install-deps', 'json', 'keep-prep', 'lighthouse',
-  'manage-server', 'offline', 'spawn', 'expect-mail-failure', 'pagespeed', 'quiet', 'replace-references', 'require-llms',
+  'manage-server', 'offline', 'open-details', 'spawn', 'expect-mail-failure', 'pagespeed', 'quiet', 'replace-references', 'require-llms',
   'require-llms-full', 'screenshots', 'strict', 'update-engine', 'verbose', 'version', 'wcag', 'wcag-from-profile', 'wcag-manage-server',
   'yes'
 ]));
@@ -39,6 +41,11 @@ export function parseCliArgs(argv = [], options = {}) {
   const flags = {};
   const rest = [];
   const booleanFlags = options.booleanFlags || [];
+  const repeatable = new Set(options.repeatableFlags || []);
+  const assign = (name, value) => {
+    if (repeatable.has(name)) flags[name] = [...(flags[name] ?? []), value];
+    else flags[name] = value;
+  };
 
   for (let index = 0; index < argv.length; index += 1) {
     const token = String(argv[index] ?? '');
@@ -55,16 +62,16 @@ export function parseCliArgs(argv = [], options = {}) {
     const trimmed = token.slice(2);
     const eq = trimmed.indexOf('=');
     if (eq >= 0) {
-      flags[trimmed.slice(0, eq)] = trimmed.slice(eq + 1);
+      assign(trimmed.slice(0, eq), trimmed.slice(eq + 1));
       continue;
     }
 
     const next = argv[index + 1];
     if (!isBooleanFlag(trimmed, booleanFlags) && next !== undefined && !String(next).startsWith('--')) {
-      flags[trimmed] = String(next);
+      assign(trimmed, String(next));
       index += 1;
     } else {
-      flags[trimmed] = true;
+      assign(trimmed, true);
     }
   }
 

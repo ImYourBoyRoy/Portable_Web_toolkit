@@ -22,9 +22,12 @@ out of this repository.
 
    ```bash
    pnpm run validate
-   pnpm install --frozen-lockfile --ignore-scripts --dir Web_Toolkit/vectorize_pipeline
+   pnpm install --config.lockfile=true --no-frozen-lockfile --ignore-scripts --dir Web_Toolkit/vectorize_pipeline
    pnpm --dir Web_Toolkit/vectorize_pipeline audit --audit-level high
    ```
+
+   The toolkit keeps no lockfiles. `pnpm audit` needs one, so delete the temporary
+   `Web_Toolkit/vectorize_pipeline/pnpm-lock.yaml` afterwards.
 
 The repository's pinned GitHub Actions workflow repeats the portable validation
 on pushes and pull requests.

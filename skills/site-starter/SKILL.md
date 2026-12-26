@@ -36,7 +36,7 @@ Prefer **Workers** when the site will collect form submissions or need server AP
 
 Build the common parts with `site-templates` (`add layout analytics contact styles fonts --apply`), then `site-theme apply`; see `Web_Toolkit/TOOLKIT_TEMPLATES.md`. The model's effort belongs in the content, imagery, and brand-specific design, not in re-writing header/footer/consent/forms.
 
-Package manager: **pnpm is the default** (`pnpm install`, `pnpm run <script>`); an existing npm/yarn/bun site is detected from its lockfile and left alone. Toolchain ranges are peer-aware and never pinned exactly: `package-updater run --project-root . --apply` upgrades Astro through its official upgrader, installs, verifies check+build, and restores on failure.
+Package manager: **pnpm is the default** (`pnpm install`, `pnpm run <script>`); an existing npm/yarn/bun site is detected from its lockfile and left alone. Toolchain ranges are peer-aware and never pinned exactly: `package-updater run --project-root . --apply` upgrades Astro through its official upgrader, installs, verifies check+build, and restores on failure. New majors are held and listed apart until `--allow-major <package>`.
 
 After choosing a target, copy `.env.example` from `site-starter/` (sections A–D: required APIs, agent+user naming, recommended PostHog+GA4, optional features). User pastes section A secrets; agent proposes section B with the user; explain analytics early; do not require Porkbun.
 
