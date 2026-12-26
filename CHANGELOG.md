@@ -31,6 +31,10 @@ Version tags match root `VERSION` and `Web_Toolkit/package.json`.
 
 - With pnpm, the engine update kept the first WCAGate version it had installed and still reported `updated`. It now runs `pnpm update`, and an update that does not reach the latest release is reported as an error.
 
+### Changed (setup engine)
+
+- Refreshed `Cargo.lock` to the newest compatible crates (serde, clap, sha2, libc and the Windows bindings).
+
 ### Fixed (CI without lockfiles)
 
 - The Vectorize Pipeline CI step no longer needs a committed `pnpm-lock.yaml`. The toolkit sets `lockfile: false`, so CI writes a temporary lockfile for `pnpm audit`.
