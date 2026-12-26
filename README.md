@@ -1,11 +1,11 @@
 # Portable Web Toolkit
 
 <!-- VERSIONS:BEGIN -->
-**Toolkit Release:** `v0.6.5`
+**Toolkit Release:** `v0.6.6`
 
 | Component / Dependency | Version Pin | Source Location |
 |---|---|---|
-| **Toolkit Release** | `v0.6.5` | [`VERSION`](./VERSION) |
+| **Toolkit Release** | `v0.6.6` | [`VERSION`](./VERSION) |
 | **Node.js Engine Target** | `>=26` | [`package.json`](./package.json) |
 | **Node.js Runtime Pin** | `26` | [`.node-version`](./.node-version) |
 | **Astro Framework** | `^7.5.3` | [`site-starter/workers.package.json`](./site-starter/workers.package.json) |

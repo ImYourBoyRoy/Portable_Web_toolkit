@@ -5,6 +5,8 @@ Version tags match root `VERSION` and `Web_Toolkit/package.json`.
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-25
+
 ### Added (page states, control layout checks, concurrency)
 
 - **`wcag-auditor` audits interactive pages after interaction**: `diagnostics.wcagAuditor.states` (`[{ name, path, steps: [{ action, selector, value... }] }]`) or `--states <file>`, plus `--concurrency <n>` / `diagnostics.wcagAuditor.concurrency`. Both need WCAGate 2.5; an older engine is refused with exit 2 instead of skipping them. `--routes` keeps only the states of those pages, and `--skip-states` leaves them out and says so.
