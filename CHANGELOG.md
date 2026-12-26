@@ -27,6 +27,10 @@ Version tags match root `VERSION` and `Web_Toolkit/package.json`.
 
 - Site starters override `css-select` 7, `css-what` 8.1 and `domutils` 4.1.2 under svgo 4, clearing the advisories `npm audit` reports for a fresh Astro site.
 
+### Fixed (WCAGate updates)
+
+- With pnpm, the engine update kept the first WCAGate version it had installed and still reported `updated`. It now runs `pnpm update`, and an update that does not reach the latest release is reported as an error.
+
 ### Fixed (CI without lockfiles)
 
 - The Vectorize Pipeline CI step no longer needs a committed `pnpm-lock.yaml`. The toolkit sets `lockfile: false`, so CI writes a temporary lockfile for `pnpm audit`.

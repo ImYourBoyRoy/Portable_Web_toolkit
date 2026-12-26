@@ -157,7 +157,7 @@ export function ensureEngine({ skip = false, update = false } = {}) {
 
   const spec = gitSpecFromEnv();
   console.error(`[wcag-auditor] ensuring WCAGate engine (${spec}) in ${WEB_TOOLKIT_ROOT}`);
-  // An update does not refetch git dependencies, so refreshing or pinning a ref reinstalls the spec; otherwise install from package.json.
+  // Refreshing re-resolves the range, a custom ref is added as given, otherwise install from package.json.
   const plan = engineInstallCommand({ spec, refresh: wantUpdate });
   const result = runInstall(plan);
   if (result.status !== 0) {

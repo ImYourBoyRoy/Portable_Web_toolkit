@@ -10,6 +10,7 @@
 
 export const WCAGATE_REPOSITORY = 'https://github.com/imyourboyroy/WCAGate.git';
 export const WCAGATE_REPOSITORY_SPEC = 'github:imyourboyroy/WCAGate';
+export const WCAGATE_PACKAGE = '@imyourboyroy/wcagate';
 export const WCAGATE_RANGE = '*';
 export const WCAGATE_SPEC = `${WCAGATE_REPOSITORY_SPEC}#semver:${WCAGATE_RANGE}`;
 
@@ -27,13 +28,17 @@ export function engineManager({ env = process.env, installed = isInstalled } = {
 }
 
 /**
- * The command that installs the engine (`install` from package.json), or re-resolves a spec (`add`/`install <spec>`; git
- * dependencies are not refetched by an update, so a refresh reinstalls the spec). The engine is never locked.
+ * The command that installs the engine (`install` from package.json), or moves it to the newest matching
+ * release. pnpm keeps the resolved commit in node_modules even with `lockfile: false`, so adding the same spec again
+ * changes nothing; `pnpm update <name>` re-resolves the range. A custom spec is added as given. The engine is never locked.
  * @returns {{ command: string, args: string[], manager: string }}
  */
 export function engineInstallCommand({ spec = WCAGATE_SPEC, refresh = false, manager = engineManager() } = {}) {
   const withSpec = refresh || spec !== WCAGATE_SPEC;
-  if (manager === 'pnpm') return { manager, command: 'pnpm', args: withSpec ? ['add', spec] : ['install'] };
+  if (manager === 'pnpm') {
+    if (spec !== WCAGATE_SPEC) return { manager, command: 'pnpm', args: ['add', spec] };
+    return { manager, command: 'pnpm', args: refresh ? ['update', WCAGATE_PACKAGE] : ['install'] };
+  }
   // npm 12+ defaults allow-git=none; WCAGate is a GitHub git dependency.
   return { manager, command: 'npm', args: ['install', ...(withSpec ? [spec] : []), '--allow-git=all', '--no-audit', '--no-fund', '--package-lock=false'] };
 }

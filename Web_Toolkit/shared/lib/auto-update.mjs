@@ -307,6 +307,17 @@ function updateWcagEngine(portableRoot, previous = {}) {
       reason: `WCAGate update failed${lastLine(install.stderr || install.error) ? `: ${lastLine(install.stderr || install.error)}` : ` (exit ${install.status})`}`
     };
   }
+  const refreshedParsed = parseVersion(refreshed.version);
+  if (!refreshedParsed || compareVersions(refreshedParsed, remote.version.split('.').map(Number)) < 0) {
+    return {
+      status: 'error',
+      installedVersion: refreshed.version,
+      installed: true,
+      remoteVersion: remote.version,
+      targetVersion: remote.version,
+      reason: `WCAGate is still ${refreshed.version} after \`${plan.manager} ${plan.args.join(' ')}\`; ${remote.tag} is available. Delete Web_Toolkit/node_modules and install again.`
+    };
+  }
   return {
     status: 'updated',
     installedVersion: refreshed.version,

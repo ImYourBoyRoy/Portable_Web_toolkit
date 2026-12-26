@@ -46,7 +46,7 @@ test('the engine installs with pnpm when it exists and falls back to npm; an upd
 
   const pnpm = engineInstallCommand({ manager: 'pnpm' });
   assert.deepEqual([pnpm.command.replace('.cmd', ''), pnpm.args], ['pnpm', ['install']]);
-  assert.deepEqual(engineInstallCommand({ manager: 'pnpm', refresh: true }).args, ['add', WCAGATE_SPEC]);
+  assert.deepEqual(engineInstallCommand({ manager: 'pnpm', refresh: true }).args, ['update', '@imyourboyroy/wcagate'], 'adding the same spec again keeps the old commit');
 
   const npm = engineInstallCommand({ manager: 'npm', refresh: true });
   assert.deepEqual(npm.args, ['install', WCAGATE_SPEC, '--allow-git=all', '--no-audit', '--no-fund', '--package-lock=false']);
